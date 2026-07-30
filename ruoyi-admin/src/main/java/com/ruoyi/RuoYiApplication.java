@@ -1,0 +1,30 @@
+package com.ruoyi;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
+
+/**
+ * 启动程序
+ * 
+ * @author ruoyi
+ */
+@SpringBootApplication(exclude = { DataSourceAutoConfiguration.class })
+public class RuoYiApplication
+{
+    public static void main(String[] args)
+    {
+        // System.setProperty("spring.devtools.restart.enabled", "false");
+        SpringApplication.run(RuoYiApplication.class, args);
+        System.out.println("""
+                (♥◠‿◠)ﾉﾞ  码上启动成功   ლ(´ڡ`ლ)ﾞ \s
+                                      _                              _                       _            \s
+                                     | |                            | |                     (_)           \s
+                  _ __ ___   __ _ ___| |__   __ _ _ __   __ _    ___| | ___  __ _ _ __ _ __  _ _ __   __ _\s
+                 | '_ ` _ \\ / _` / __| '_ \\ / _` | '_ \\ / _` |  / _ \\ |/ _ \\/ _` | '__| '_ \\| | '_ \\ / _` |
+                 | | | | | | (_| \\__ \\ | | | (_| | | | | (_| | |  __/ |  __/ (_| | |  | | | | | | | | (_| |
+                 |_| |_| |_|\\__,_|___/_| |_|\\__,_|_| |_|\\__, |  \\___|_|\\___|\\__,_|_|  |_| |_|_|_| |_|\\__, |
+                                                         __/ |                                        __/ |
+                                                        |___/                                        |___/\s""");
+    }
+}

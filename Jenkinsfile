@@ -6,7 +6,7 @@ pipeline {
     environment {
         APP_NAME = 'server-396'
         APP_PORT = 11396
-        REDIS_NAME = 'redis-server'  // Redis容器名称
+        REDIS_NAME = 'redis-server'  // Redis容器
         REDIS_HOST = 'redis-server'  // Docker网络中的Redis服务名
         REDIS_CONTAINER_PORT = 6379  // Redis容器内部端口
     }

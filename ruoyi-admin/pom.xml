@@ -54,6 +54,12 @@
             <artifactId>ruoyi-generator</artifactId>
         </dependency>
 
+        <!-- 码上智厨业务模块 -->
+        <dependency>
+            <groupId>com.ruoyi</groupId>
+            <artifactId>ruoyi-kitchen</artifactId>
+        </dependency>
+
         <!-- ruoyi-springboot3 / springdoc knife4j 配置 -->
         <dependency>
             <groupId>com.github.xiaoymin</groupId>

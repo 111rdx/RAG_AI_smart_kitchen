@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mapper.RecipeMapper">
+    <resultMap id="RecipeRecordMap" type="com.ruoyi.domain.vo.RecipeRecord">
+        <id property="recipeId" column="recipe_id"/>
+        <result property="authorId" column="author_id"/>
+        <result property="authorName" column="author_name"/>
+        <result property="authorAvatar" column="author_avatar"/>
+        <result property="categoryId" column="category_id"/>
+        <result property="categoryName" column="category_name"/>
+        <result property="title" column="title"/>
+        <result property="coverUrl" column="cover_url"/>
+        <result property="summary" column="summary"/>
+        <result property="difficulty" column="difficulty"/>
+        <result property="cookMinutes" column="cook_minutes"/>
+        <result property="servings" column="servings"/>
+        <result property="ingredientsJson" column="ingredients_json"/>
+        <result property="stepsJson" column="steps_json"/>
+        <result property="tagsJson" column="tags_json"/>
+        <result property="tips" column="tips"/>
+        <result property="auditStatus" column="audit_status"/>
+        <result property="publishStatus" column="publish_status"/>
+        <result property="rejectReason" column="reject_reason"/>
+        <result property="likeCount" column="like_count"/>
+        <result property="favoriteCount" column="favorite_count"/>
+        <result property="commentCount" column="comment_count"/>
+        <result property="viewCount" column="view_count"/>
+        <result property="publishedTime" column="published_time"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <resultMap id="ReviewSummaryMap" type="com.ruoyi.domain.vo.RecipeReviewSummaryResponse">
+        <result property="pendingCount" column="pending_count"/>
+        <result property="approvedCount" column="approved_count"/>
+        <result property="rejectedCount" column="rejected_count"/>
+        <result property="totalReviewedCount" column="total_reviewed_count"/>
+        <result property="approvalRate" column="approval_rate"/>
+    </resultMap>
+
+    <sql id="recipeColumns">
+        r.recipe_id, r.author_id, r.category_id, r.title, r.cover_url, r.summary, r.difficulty, r.cook_minutes,
+        r.servings, r.ingredients_json, r.steps_json, r.tags_json, r.tips, r.audit_status, r.publish_status,
+        r.reject_reason, r.like_count, r.favorite_count, r.comment_count, r.view_count, r.published_time,
+        r.create_time, r.update_time, c.category_name, u.nick_name AS author_name, u.avatar AS author_avatar
+    </sql>
+
+    <sql id="queryConditions">
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (r.title LIKE CONCAT('%', #{query.keyword}, '%')
+              OR r.summary LIKE CONCAT('%', #{query.keyword}, '%')
+              OR CAST(r.ingredients_json AS CHAR) LIKE CONCAT('%', #{query.keyword}, '%')
+              OR u.nick_name LIKE CONCAT('%', #{query.keyword}, '%'))
+        </if>
+        <if test="query.categoryId != null">AND r.category_id = #{query.categoryId}</if>
+        <if test="query.difficulty != null and query.difficulty != ''">AND r.difficulty = #{query.difficulty}</if>
+        <if test="query.auditStatus != null and query.auditStatus != ''">AND r.audit_status = #{query.auditStatus}</if>
+        <if test="query.publishStatus != null and query.publishStatus != ''">AND r.publish_status = #{query.publishStatus}</if>
+    </sql>
+
+    <select id="selectPublicList" resultMap="RecipeRecordMap">
+        SELECT <include refid="recipeColumns"/> FROM ms_recipe r
+        INNER JOIN ms_recipe_category c ON c.category_id = r.category_id
+        INNER JOIN sys_user u ON u.user_id = r.author_id
+        WHERE r.del_flag = '0' AND r.audit_status = '2' AND r.publish_status = '1' AND c.status = '0'
+        <include refid="queryConditions"/>
+        ORDER BY r.published_time DESC, r.recipe_id DESC
+    </select>
+
+    <select id="selectPublicById" resultMap="RecipeRecordMap">
+        SELECT <include refid="recipeColumns"/> FROM ms_recipe r
+        INNER JOIN ms_recipe_category c ON c.category_id = r.category_id
+        INNER JOIN sys_user u ON u.user_id = r.author_id
+        WHERE r.recipe_id = #{recipeId} AND r.del_flag = '0' AND r.audit_status = '2' AND r.publish_status = '1'
+    </select>
+
+    <select id="selectOwnerList" resultMap="RecipeRecordMap">
+        SELECT <include refid="recipeColumns"/> FROM ms_recipe r
+        LEFT JOIN ms_recipe_category c ON c.category_id = r.category_id
+        INNER JOIN sys_user u ON u.user_id = r.author_id
+        WHERE r.author_id = #{authorId} AND r.del_flag = '0'
+        <include refid="queryConditions"/>
+        ORDER BY r.update_time DESC, r.recipe_id DESC
+    </select>
+
+    <select id="selectOwnerById" resultMap="RecipeRecordMap">
+        SELECT <include refid="recipeColumns"/> FROM ms_recipe r
+        LEFT JOIN ms_recipe_category c ON c.category_id = r.category_id
+        INNER JOIN sys_user u ON u.user_id = r.author_id
+        WHERE r.recipe_id = #{recipeId} AND r.author_id = #{authorId} AND r.del_flag = '0'
+    </select>
+
+    <select id="selectAdminList" resultMap="RecipeRecordMap">
+        SELECT <include refid="recipeColumns"/> FROM ms_recipe r
+        LEFT JOIN ms_recipe_category c ON c.category_id = r.category_id
+        INNER JOIN sys_user u ON u.user_id = r.author_id
+        WHERE r.del_flag = '0'
+        <include refid="queryConditions"/>
+        ORDER BY r.update_time DESC, r.recipe_id DESC
+    </select>
+
+    <select id="selectAdminById" resultMap="RecipeRecordMap">
+        SELECT <include refid="recipeColumns"/> FROM ms_recipe r
+        LEFT JOIN ms_recipe_category c ON c.category_id = r.category_id
+        INNER JOIN sys_user u ON u.user_id = r.author_id
+        WHERE r.recipe_id = #{recipeId} AND r.del_flag = '0'
+    </select>
+
+    <update id="increaseViewCount">UPDATE ms_recipe SET view_count = view_count + 1 WHERE recipe_id = #{recipeId} AND del_flag = '0'</update>
+
+    <select id="selectReviewSummary" resultMap="ReviewSummaryMap">
+        SELECT SUM(audit_status = '1')                                                       AS pending_count,
+               SUM(audit_status = '2')                                                       AS approved_count,
+               SUM(audit_status = '3')                                                       AS rejected_count,
+               SUM(audit_status IN ('2', '3'))                                               AS total_reviewed_count,
+               IF(SUM(audit_status IN ('2', '3')) = 0, 0,
+                  ROUND(SUM(audit_status = '2') / SUM(audit_status IN ('2', '3')) * 100, 2)) AS approval_rate
+        FROM ms_recipe
+        WHERE del_flag = '0'
+    </select>
+</mapper>

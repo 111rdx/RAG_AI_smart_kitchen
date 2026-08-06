@@ -1,0 +1,438 @@
+package com.ruoyi.service.impl;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ruoyi.common.exception.ServiceException;
+import com.ruoyi.common.utils.StringUtils;
+import com.ruoyi.domain.dto.RecipeIngredientRequest;
+import com.ruoyi.domain.dto.RecipeQuery;
+import com.ruoyi.domain.dto.RecipeSaveRequest;
+import com.ruoyi.domain.dto.RecipeStepRequest;
+import com.ruoyi.domain.entity.Recipe;
+import com.ruoyi.enums.common.CodeValue;
+import com.ruoyi.enums.recipe.RecipeAuditStatus;
+import com.ruoyi.enums.recipe.RecipeDeleteFlag;
+import com.ruoyi.enums.recipe.RecipeDifficulty;
+import com.ruoyi.enums.recipe.RecipePublishStatus;
+import com.ruoyi.domain.vo.RecipeRecord;
+import com.ruoyi.domain.vo.RecipeResponse;
+import com.ruoyi.domain.vo.RecipeReviewSummaryResponse;
+import com.ruoyi.mapper.RecipeMapper;
+import com.ruoyi.service.IRecipeCategoryService;
+import com.ruoyi.service.IRecipeService;
+import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.List;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class RecipeServiceImpl implements IRecipeService
+{
+
+    private final RecipeMapper recipeMapper;
+    private final IRecipeCategoryService categoryService;
+    private final ObjectMapper objectMapper;
+
+    @Override
+    public List<RecipeResponse> listPublic(RecipeQuery query)
+    {
+        return recipeMapper.selectPublicList(query).stream().map(this::toResponse).toList();
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public RecipeResponse getPublic(Long recipeId)
+    {
+        RecipeRecord recipe = recipeMapper.selectPublicById(recipeId);
+        if (recipe == null)
+        {
+            throw new ServiceException("菜谱不存在或暂未公开");
+        }
+        recipeMapper.increaseViewCount(recipeId);
+        recipe.setViewCount(recipe.getViewCount() + 1);
+        return toResponse(recipe);
+    }
+
+    @Override
+    public List<RecipeResponse> listMine(Long authorId, RecipeQuery query)
+    {
+        return recipeMapper.selectOwnerList(authorId, query).stream().map(this::toResponse).toList();
+    }
+
+    @Override
+    public RecipeResponse getMine(Long recipeId, Long authorId)
+    {
+        RecipeRecord recipe = recipeMapper.selectOwnerById(recipeId, authorId);
+        if (recipe == null)
+        {
+            throw new ServiceException("菜谱不存在或无权访问");
+        }
+        return toResponse(recipe);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public Long createDraft(Long authorId, RecipeSaveRequest request)
+    {
+        Recipe recipe = new Recipe();
+        recipe.setAuthorId(authorId);
+        recipe.setAuditStatus(RecipeAuditStatus.DRAFT.getValue());
+        recipe.setPublishStatus(RecipePublishStatus.OFF.getValue());
+        recipe.setDelFlag(RecipeDeleteFlag.NORMAL.getValue());
+        recipe.setDifficulty(RecipeDifficulty.MEDIUM.getValue());
+        recipe.setCookMinutes(0);
+        recipe.setLikeCount(0);
+        recipe.setFavoriteCount(0);
+        recipe.setCommentCount(0);
+        recipe.setViewCount(0);
+        applySaveRequest(recipe, request);
+        recipeMapper.insert(recipe);
+        return recipe.getRecipeId();
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public void updateDraft(Long recipeId, Long authorId, RecipeSaveRequest request)
+    {
+        Recipe recipe = requireOwned(recipeId, authorId);
+        if (!RecipeAuditStatus.DRAFT.matches(recipe.getAuditStatus())
+                && !RecipeAuditStatus.REJECTED.matches(recipe.getAuditStatus()))
+        {
+            throw new ServiceException("仅草稿或已驳回菜谱可以编辑");
+        }
+        applySaveRequest(recipe, request);
+        recipeMapper.updateById(recipe);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public void submit(Long recipeId, Long authorId)
+    {
+        Recipe recipe = requireOwned(recipeId, authorId);
+        if (!RecipeAuditStatus.DRAFT.matches(recipe.getAuditStatus())
+                && !RecipeAuditStatus.REJECTED.matches(recipe.getAuditStatus()))
+        {
+            throw new ServiceException("当前菜谱不能提交审核");
+        }
+        validateForPublish(recipe);
+        recipe.setAuditStatus(RecipeAuditStatus.PENDING.getValue());
+        recipe.setPublishStatus(RecipePublishStatus.OFF.getValue());
+        recipe.setAuditBy(null);
+        recipe.setAuditTime(null);
+        recipe.setRejectReason(null);
+        recipeMapper.updateById(recipe);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public void deleteMine(Long recipeId, Long authorId)
+    {
+        Recipe recipe = requireOwned(recipeId, authorId);
+        recipe.setDelFlag(RecipeDeleteFlag.DELETED.getValue());
+        recipe.setPublishStatus(RecipePublishStatus.OFF.getValue());
+        recipeMapper.updateById(recipe);
+    }
+
+    @Override
+    public List<RecipeResponse> listAdmin(RecipeQuery query)
+    {
+        return recipeMapper.selectAdminList(query).stream().map(this::toResponse).toList();
+    }
+
+    @Override
+    public RecipeResponse getAdmin(Long recipeId)
+    {
+        RecipeRecord recipe = recipeMapper.selectAdminById(recipeId);
+        if (recipe == null)
+        {
+            throw new ServiceException("菜谱不存在");
+        }
+        return toResponse(recipe);
+    }
+
+    @Override
+    public RecipeReviewSummaryResponse getReviewSummary()
+    {
+        RecipeReviewSummaryResponse summary = recipeMapper.selectReviewSummary();
+        return summary == null ? new RecipeReviewSummaryResponse() : summary;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public Long createAdmin(Long operatorId, RecipeSaveRequest request)
+    {
+        Recipe recipe = new Recipe();
+        recipe.setAuthorId(operatorId);
+        recipe.setAuditStatus(RecipeAuditStatus.APPROVED.getValue());
+        recipe.setAuditBy(operatorId);
+        recipe.setAuditTime(LocalDateTime.now());
+        recipe.setDelFlag(RecipeDeleteFlag.NORMAL.getValue());
+        recipe.setLikeCount(0);
+        recipe.setFavoriteCount(0);
+        recipe.setCommentCount(0);
+        recipe.setViewCount(0);
+        applySaveRequest(recipe, request);
+        validateForPublish(recipe);
+        recipe.setPublishStatus(parsePublishStatus(request.getPublishStatus()));
+        if (RecipePublishStatus.ON.matches(recipe.getPublishStatus()))
+        {
+            recipe.setPublishedTime(LocalDateTime.now());
+        }
+        recipeMapper.insert(recipe);
+        return recipe.getRecipeId();
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public void updateAdmin(Long recipeId, RecipeSaveRequest request)
+    {
+        Recipe recipe = requireAdmin(recipeId);
+        applySaveRequest(recipe, request);
+        validateForPublish(recipe);
+        if (StringUtils.isNotBlank(request.getPublishStatus()))
+        {
+            setPublishStatus(recipe, parsePublishStatus(request.getPublishStatus()));
+        }
+        recipeMapper.updateById(recipe);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public void changePublishStatus(Long recipeId, String publishStatus)
+    {
+        Recipe recipe = requireAdmin(recipeId);
+        if (!RecipeAuditStatus.APPROVED.matches(recipe.getAuditStatus()))
+        {
+            throw new ServiceException("仅审核通过的菜谱可上下架");
+        }
+        setPublishStatus(recipe, parsePublishStatus(publishStatus));
+        recipeMapper.updateById(recipe);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public void approve(Long recipeId, Long operatorId)
+    {
+        Recipe recipe = requireAdmin(recipeId);
+        requirePending(recipe);
+        recipe.setAuditStatus(RecipeAuditStatus.APPROVED.getValue());
+        recipe.setAuditBy(operatorId);
+        recipe.setAuditTime(LocalDateTime.now());
+        recipe.setRejectReason(null);
+        setPublishStatus(recipe, RecipePublishStatus.ON.getValue());
+        recipeMapper.updateById(recipe);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public void reject(Long recipeId, Long operatorId, String reason)
+    {
+        if (StringUtils.isBlank(reason) || reason.length() > 500)
+        {
+            throw new ServiceException("驳回原因不能为空且不能超过500个字符");
+        }
+        Recipe recipe = requireAdmin(recipeId);
+        requirePending(recipe);
+        recipe.setAuditStatus(RecipeAuditStatus.REJECTED.getValue());
+        recipe.setPublishStatus(RecipePublishStatus.OFF.getValue());
+        recipe.setAuditBy(operatorId);
+        recipe.setAuditTime(LocalDateTime.now());
+        recipe.setRejectReason(reason.trim());
+        recipeMapper.updateById(recipe);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public void deleteAdmin(Long recipeId)
+    {
+        Recipe recipe = requireAdmin(recipeId);
+        recipe.setDelFlag(RecipeDeleteFlag.DELETED.getValue());
+        recipe.setPublishStatus(RecipePublishStatus.OFF.getValue());
+        recipeMapper.updateById(recipe);
+    }
+
+    private Recipe requireOwned(Long recipeId, Long authorId)
+    {
+        Recipe recipe = recipeMapper.selectById(recipeId);
+        if (recipe == null || !RecipeDeleteFlag.NORMAL.matches(recipe.getDelFlag()) || !authorId.equals(recipe.getAuthorId()))
+        {
+            throw new ServiceException("菜谱不存在或无权操作");
+        }
+        return recipe;
+    }
+
+    private Recipe requireAdmin(Long recipeId)
+    {
+        Recipe recipe = recipeMapper.selectById(recipeId);
+        if (recipe == null || !RecipeDeleteFlag.NORMAL.matches(recipe.getDelFlag()))
+        {
+            throw new ServiceException("菜谱不存在");
+        }
+        return recipe;
+    }
+
+    private void requirePending(Recipe recipe)
+    {
+        if (!RecipeAuditStatus.PENDING.matches(recipe.getAuditStatus()))
+        {
+            throw new ServiceException("仅待审核菜谱可以执行该操作");
+        }
+    }
+
+    private void applySaveRequest(Recipe recipe, RecipeSaveRequest request)
+    {
+        if (request.getCategoryId() != null)
+        {
+            categoryService.ensureEnabled(request.getCategoryId());
+            recipe.setCategoryId(request.getCategoryId());
+        }
+        if (request.getTitle() != null) recipe.setTitle(trimToNull(request.getTitle()));
+        if (request.getCoverUrl() != null) recipe.setCoverUrl(trimToNull(request.getCoverUrl()));
+        if (request.getSummary() != null) recipe.setSummary(trimToNull(request.getSummary()));
+        if (request.getDifficulty() != null) recipe.setDifficulty(request.getDifficulty());
+        if (request.getCookMinutes() != null) recipe.setCookMinutes(request.getCookMinutes());
+        if (request.getServings() != null) recipe.setServings(request.getServings());
+        if (request.getIngredients() != null) recipe.setIngredientsJson(writeJson(request.getIngredients()));
+        if (request.getSteps() != null) recipe.setStepsJson(writeJson(request.getSteps()));
+        if (request.getTags() != null) recipe.setTagsJson(writeJson(request.getTags()));
+        if (request.getTips() != null) recipe.setTips(trimToNull(request.getTips()));
+    }
+
+    private void validateForPublish(Recipe recipe)
+    {
+        if (StringUtils.isBlank(recipe.getTitle()) || StringUtils.isBlank(recipe.getCoverUrl()))
+        {
+            throw new ServiceException("请完善菜谱标题和封面图");
+        }
+        categoryService.ensureEnabled(recipe.getCategoryId());
+        if (!CodeValue.contains(RecipeDifficulty.class, recipe.getDifficulty()))
+        {
+            throw new ServiceException("菜谱难度不合法");
+        }
+        if (recipe.getCookMinutes() == null || recipe.getCookMinutes() <= 0)
+        {
+            throw new ServiceException("烹饪时间必须大于0分钟");
+        }
+        if (recipe.getServings() != null && recipe.getServings() <= 0)
+        {
+            throw new ServiceException("份量必须大于0");
+        }
+        List<RecipeIngredientRequest> ingredients = readIngredients(recipe.getIngredientsJson());
+        if (ingredients.isEmpty() || ingredients.stream().anyMatch(item -> StringUtils.isBlank(item.getName()) || StringUtils.isBlank(item.getAmount())))
+        {
+            throw new ServiceException("请至少填写一项完整食材及用量");
+        }
+        List<RecipeStepRequest> steps = readSteps(recipe.getStepsJson());
+        if (steps.size() < 2 || steps.stream().anyMatch(item -> StringUtils.isBlank(item.getContent())))
+        {
+            throw new ServiceException("请至少填写两条完整烹饪步骤");
+        }
+    }
+
+    private void setPublishStatus(Recipe recipe, String publishStatus)
+    {
+        recipe.setPublishStatus(publishStatus);
+        if (RecipePublishStatus.ON.matches(publishStatus) && recipe.getPublishedTime() == null)
+        {
+            recipe.setPublishedTime(LocalDateTime.now());
+        }
+    }
+
+    private String parsePublishStatus(String value)
+    {
+        if (RecipePublishStatus.ON.matches(value) || RecipePublishStatus.OFF.matches(value))
+        {
+            return value;
+        }
+        throw new ServiceException("上架状态不合法");
+    }
+
+    private RecipeResponse toResponse(RecipeRecord record)
+    {
+        RecipeResponse response = new RecipeResponse();
+        response.setRecipeId(record.getRecipeId());
+        response.setAuthorId(record.getAuthorId());
+        response.setAuthorName(record.getAuthorName());
+        response.setAuthorAvatar(record.getAuthorAvatar());
+        response.setCategoryId(record.getCategoryId());
+        response.setCategoryName(record.getCategoryName());
+        response.setTitle(record.getTitle());
+        response.setCoverUrl(record.getCoverUrl());
+        response.setSummary(record.getSummary());
+        response.setDifficulty(record.getDifficulty());
+        response.setCookMinutes(record.getCookMinutes());
+        response.setServings(record.getServings());
+        response.setIngredients(readIngredients(record.getIngredientsJson()));
+        response.setSteps(readSteps(record.getStepsJson()));
+        response.setTags(readTags(record.getTagsJson()));
+        response.setTips(record.getTips());
+        response.setAuditStatus(record.getAuditStatus());
+        response.setPublishStatus(record.getPublishStatus());
+        response.setRejectReason(record.getRejectReason());
+        response.setLikeCount(record.getLikeCount());
+        response.setFavoriteCount(record.getFavoriteCount());
+        response.setCommentCount(record.getCommentCount());
+        response.setViewCount(record.getViewCount());
+        response.setPublishedTime(record.getPublishedTime());
+        response.setCreateTime(record.getCreateTime());
+        response.setUpdateTime(record.getUpdateTime());
+        return response;
+    }
+
+    private List<RecipeIngredientRequest> readIngredients(String json)
+    {
+        return readJson(json, new TypeReference<>() {
+        });
+    }
+
+    private List<RecipeStepRequest> readSteps(String json)
+    {
+        return readJson(json, new TypeReference<>() {
+        });
+    }
+
+    private List<String> readTags(String json)
+    {
+        return readJson(json, new TypeReference<>() {
+        });
+    }
+
+    private <T> List<T> readJson(String json, TypeReference<List<T>> type)
+    {
+        if (StringUtils.isBlank(json))
+        {
+            return Collections.emptyList();
+        }
+        try
+        {
+            return objectMapper.readValue(json, type);
+        }
+        catch (JsonProcessingException e)
+        {
+            throw new ServiceException("菜谱内容数据格式异常");
+        }
+    }
+
+    private String writeJson(Object value)
+    {
+        try
+        {
+            return objectMapper.writeValueAsString(value);
+        }
+        catch (JsonProcessingException e)
+        {
+            throw new ServiceException("菜谱内容保存失败");
+        }
+    }
+
+    private String trimToNull(String value)
+    {
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+}

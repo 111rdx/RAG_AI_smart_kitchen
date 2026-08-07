@@ -10,6 +10,8 @@ import com.ruoyi.domain.dto.RecipeQuery;
 import com.ruoyi.domain.dto.RecipeSaveRequest;
 import com.ruoyi.domain.dto.RecipeStepRequest;
 import com.ruoyi.domain.entity.Recipe;
+import com.ruoyi.enums.community.ContentActionType;
+import com.ruoyi.enums.community.ContentTargetType;
 import com.ruoyi.enums.common.CodeValue;
 import com.ruoyi.enums.recipe.RecipeAuditStatus;
 import com.ruoyi.enums.recipe.RecipeDeleteFlag;
@@ -19,11 +21,14 @@ import com.ruoyi.domain.vo.RecipeRecord;
 import com.ruoyi.domain.vo.RecipeResponse;
 import com.ruoyi.domain.vo.RecipeReviewSummaryResponse;
 import com.ruoyi.mapper.RecipeMapper;
+import com.ruoyi.mapper.ContentInteractionMapper;
 import com.ruoyi.service.IRecipeCategoryService;
 import com.ruoyi.service.IRecipeService;
 import java.time.LocalDateTime;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -35,18 +40,19 @@ public class RecipeServiceImpl implements IRecipeService
 {
 
     private final RecipeMapper recipeMapper;
+    private final ContentInteractionMapper interactionMapper;
     private final IRecipeCategoryService categoryService;
     private final ObjectMapper objectMapper;
 
     @Override
-    public List<RecipeResponse> listPublic(RecipeQuery query)
+    public List<RecipeResponse> listPublic(Long userId, RecipeQuery query)
     {
-        return recipeMapper.selectPublicList(query).stream().map(this::toResponse).toList();
+        return toResponses(recipeMapper.selectPublicList(query), userId);
     }
 
     @Transactional(rollbackFor = Exception.class)
     @Override
-    public RecipeResponse getPublic(Long recipeId)
+    public RecipeResponse getPublic(Long userId, Long recipeId)
     {
         RecipeRecord recipe = recipeMapper.selectPublicById(recipeId);
         if (recipe == null)
@@ -55,13 +61,67 @@ public class RecipeServiceImpl implements IRecipeService
         }
         recipeMapper.increaseViewCount(recipeId);
         recipe.setViewCount(recipe.getViewCount() + 1);
-        return toResponse(recipe);
+        return toResponses(Collections.singletonList(recipe), userId).get(0);
+    }
+
+    @Override
+    public List<RecipeResponse> listFavorites(Long userId, RecipeQuery query)
+    {
+        return toResponses(recipeMapper.selectFavoritePublicList(userId, query), userId);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public void like(Long recipeId, Long userId)
+    {
+        requirePublic(recipeId);
+        if (interactionMapper.insertIgnore(userId, ContentTargetType.RECIPE.getValue(), recipeId,
+                ContentActionType.LIKE.getValue()) > 0)
+        {
+            recipeMapper.increaseLikeCount(recipeId);
+        }
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public void unlike(Long recipeId, Long userId)
+    {
+        requirePublic(recipeId);
+        if (interactionMapper.deleteByUserAndTarget(userId, ContentTargetType.RECIPE.getValue(), recipeId,
+                ContentActionType.LIKE.getValue()) > 0)
+        {
+            recipeMapper.decreaseLikeCount(recipeId);
+        }
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public void favorite(Long recipeId, Long userId)
+    {
+        requirePublic(recipeId);
+        if (interactionMapper.insertIgnore(userId, ContentTargetType.RECIPE.getValue(), recipeId,
+                ContentActionType.FAVORITE.getValue()) > 0)
+        {
+            recipeMapper.increaseFavoriteCount(recipeId);
+        }
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public void unfavorite(Long recipeId, Long userId)
+    {
+        requirePublic(recipeId);
+        if (interactionMapper.deleteByUserAndTarget(userId, ContentTargetType.RECIPE.getValue(), recipeId,
+                ContentActionType.FAVORITE.getValue()) > 0)
+        {
+            recipeMapper.decreaseFavoriteCount(recipeId);
+        }
     }
 
     @Override
     public List<RecipeResponse> listMine(Long authorId, RecipeQuery query)
     {
-        return recipeMapper.selectOwnerList(authorId, query).stream().map(this::toResponse).toList();
+        return toResponses(recipeMapper.selectOwnerList(authorId, query), authorId);
     }
 
     @Override
@@ -72,7 +132,7 @@ public class RecipeServiceImpl implements IRecipeService
         {
             throw new ServiceException("菜谱不存在或无权访问");
         }
-        return toResponse(recipe);
+        return toResponses(Collections.singletonList(recipe), authorId).get(0);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -141,7 +201,7 @@ public class RecipeServiceImpl implements IRecipeService
     @Override
     public List<RecipeResponse> listAdmin(RecipeQuery query)
     {
-        return recipeMapper.selectAdminList(query).stream().map(this::toResponse).toList();
+        return toResponses(recipeMapper.selectAdminList(query), null);
     }
 
     @Override
@@ -266,6 +326,16 @@ public class RecipeServiceImpl implements IRecipeService
         return recipe;
     }
 
+    private RecipeRecord requirePublic(Long recipeId)
+    {
+        RecipeRecord recipe = recipeMapper.selectPublicById(recipeId);
+        if (recipe == null)
+        {
+            throw new ServiceException("菜谱不存在或暂未公开");
+        }
+        return recipe;
+    }
+
     private Recipe requireAdmin(Long recipeId)
     {
         Recipe recipe = recipeMapper.selectById(recipeId);
@@ -377,11 +447,37 @@ public class RecipeServiceImpl implements IRecipeService
         response.setLikeCount(record.getLikeCount());
         response.setFavoriteCount(record.getFavoriteCount());
         response.setCommentCount(record.getCommentCount());
+        response.setLiked(Boolean.FALSE);
+        response.setFavorited(Boolean.FALSE);
         response.setViewCount(record.getViewCount());
         response.setPublishedTime(record.getPublishedTime());
         response.setCreateTime(record.getCreateTime());
         response.setUpdateTime(record.getUpdateTime());
         return response;
+    }
+
+    private List<RecipeResponse> toResponses(List<RecipeRecord> records, Long userId)
+    {
+        List<RecipeResponse> responses = records.stream().map(this::toResponse).toList();
+        if (responses.isEmpty() || userId == null)
+        {
+            return responses;
+        }
+        Set<Long> recipeIds = new HashSet<>();
+        for (RecipeResponse response : responses)
+        {
+            recipeIds.add(response.getRecipeId());
+        }
+        Set<Long> likedRecipeIds = interactionMapper.selectTargetIds(userId, ContentTargetType.RECIPE.getValue(),
+                ContentActionType.LIKE.getValue(), recipeIds);
+        Set<Long> favoritedRecipeIds = interactionMapper.selectTargetIds(userId, ContentTargetType.RECIPE.getValue(),
+                ContentActionType.FAVORITE.getValue(), recipeIds);
+        for (RecipeResponse response : responses)
+        {
+            response.setLiked(likedRecipeIds.contains(response.getRecipeId()));
+            response.setFavorited(favoritedRecipeIds.contains(response.getRecipeId()));
+        }
+        return responses;
     }
 
     private List<RecipeIngredientRequest> readIngredients(String json)

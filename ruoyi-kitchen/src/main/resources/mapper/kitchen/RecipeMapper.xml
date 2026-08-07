@@ -74,6 +74,17 @@
         WHERE r.recipe_id = #{recipeId} AND r.del_flag = '0' AND r.audit_status = '2' AND r.publish_status = '1'
     </select>
 
+    <select id="selectFavoritePublicList" resultMap="RecipeRecordMap">
+        SELECT <include refid="recipeColumns"/> FROM ms_content_interaction i
+        INNER JOIN ms_recipe r ON r.recipe_id = i.target_id
+        INNER JOIN ms_recipe_category c ON c.category_id = r.category_id
+        INNER JOIN sys_user u ON u.user_id = r.author_id
+        WHERE i.user_id = #{userId} AND i.target_type = '0' AND i.action_type = '1'
+          AND r.del_flag = '0' AND r.audit_status = '2' AND r.publish_status = '1' AND c.status = '0'
+        <include refid="queryConditions"/>
+        ORDER BY i.create_time DESC, r.recipe_id DESC
+    </select>
+
     <select id="selectOwnerList" resultMap="RecipeRecordMap">
         SELECT <include refid="recipeColumns"/> FROM ms_recipe r
         LEFT JOIN ms_recipe_category c ON c.category_id = r.category_id
@@ -107,6 +118,36 @@
     </select>
 
     <update id="increaseViewCount">UPDATE ms_recipe SET view_count = view_count + 1 WHERE recipe_id = #{recipeId} AND del_flag = '0'</update>
+
+    <update id="increaseLikeCount">
+        UPDATE ms_recipe SET like_count = like_count + 1
+        WHERE recipe_id = #{recipeId} AND del_flag = '0' AND audit_status = '2' AND publish_status = '1'
+    </update>
+
+    <update id="decreaseLikeCount">
+        UPDATE ms_recipe SET like_count = CASE WHEN like_count > 0 THEN like_count - 1 ELSE 0 END
+        WHERE recipe_id = #{recipeId} AND del_flag = '0' AND audit_status = '2' AND publish_status = '1'
+    </update>
+
+    <update id="increaseFavoriteCount">
+        UPDATE ms_recipe SET favorite_count = favorite_count + 1
+        WHERE recipe_id = #{recipeId} AND del_flag = '0' AND audit_status = '2' AND publish_status = '1'
+    </update>
+
+    <update id="decreaseFavoriteCount">
+        UPDATE ms_recipe SET favorite_count = CASE WHEN favorite_count > 0 THEN favorite_count - 1 ELSE 0 END
+        WHERE recipe_id = #{recipeId} AND del_flag = '0' AND audit_status = '2' AND publish_status = '1'
+    </update>
+
+    <update id="increaseCommentCount">
+        UPDATE ms_recipe SET comment_count = comment_count + 1
+        WHERE recipe_id = #{recipeId} AND del_flag = '0' AND audit_status = '2' AND publish_status = '1'
+    </update>
+
+    <update id="decreaseCommentCount">
+        UPDATE ms_recipe SET comment_count = GREATEST(comment_count - #{count}, 0)
+        WHERE recipe_id = #{recipeId} AND del_flag = '0'
+    </update>
 
     <select id="selectReviewSummary" resultMap="ReviewSummaryMap">
         SELECT SUM(audit_status = '1')                                                       AS pending_count,

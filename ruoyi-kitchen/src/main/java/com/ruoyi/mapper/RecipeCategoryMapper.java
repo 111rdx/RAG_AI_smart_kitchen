@@ -5,7 +5,6 @@ import com.ruoyi.domain.entity.RecipeCategory;
 import com.ruoyi.domain.vo.RecipeCategoryResponse;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface RecipeCategoryMapper extends BaseMapper<RecipeCategory>
@@ -14,7 +13,7 @@ public interface RecipeCategoryMapper extends BaseMapper<RecipeCategory>
 
     List<RecipeCategoryResponse> selectAdminList();
 
-    RecipeCategoryResponse selectAdminById(@Param("categoryId") Long categoryId);
+    RecipeCategoryResponse selectAdminById(Long categoryId);
 
-    int countReferencedRecipes(@Param("categoryId") Long categoryId);
+    int countReferencedRecipes(Long categoryId);
 }

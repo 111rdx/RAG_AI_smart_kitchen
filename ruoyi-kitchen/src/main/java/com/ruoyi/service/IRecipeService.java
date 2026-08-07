@@ -9,9 +9,19 @@ import java.util.List;
 /** 菜谱业务服务接口。 */
 public interface IRecipeService
 {
-    List<RecipeResponse> listPublic(RecipeQuery query);
+    List<RecipeResponse> listPublic(Long userId, RecipeQuery query);
 
-    RecipeResponse getPublic(Long recipeId);
+    RecipeResponse getPublic(Long userId, Long recipeId);
+
+    List<RecipeResponse> listFavorites(Long userId, RecipeQuery query);
+
+    void like(Long recipeId, Long userId);
+
+    void unlike(Long recipeId, Long userId);
+
+    void favorite(Long recipeId, Long userId);
+
+    void unfavorite(Long recipeId, Long userId);
 
     List<RecipeResponse> listMine(Long authorId, RecipeQuery query);
 

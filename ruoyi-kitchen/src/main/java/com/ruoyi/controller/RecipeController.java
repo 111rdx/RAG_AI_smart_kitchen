@@ -6,7 +6,9 @@ import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.core.page.TableDataInfo;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.domain.dto.RecipeQuery;
+import com.ruoyi.domain.dto.RecipeCommentRequest;
 import com.ruoyi.domain.dto.RecipeSaveRequest;
+import com.ruoyi.service.IRecipeCommentService;
 import com.ruoyi.service.IRecipeService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
@@ -35,6 +37,7 @@ import org.springframework.validation.annotation.Validated;
 public class RecipeController extends BaseController
 {
     private final IRecipeService recipeService;
+    private final IRecipeCommentService recipeCommentService;
 
     /** 查询已公开菜谱。 */
     @Operation(summary = "查询公开菜谱列表")
@@ -42,7 +45,7 @@ public class RecipeController extends BaseController
     public TableDataInfo list(@Valid RecipeQuery query)
     {
         startPage();
-        return getDataTable(recipeService.listPublic(query));
+        return getDataTable(recipeService.listPublic(getUserId(), query));
     }
 
     /** 查询公开菜谱详情。 */
@@ -50,7 +53,110 @@ public class RecipeController extends BaseController
     @GetMapping("/{recipeId}")
     public AjaxResult detail(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId)
     {
-        return success(recipeService.getPublic(recipeId));
+        return success(recipeService.getPublic(getUserId(), recipeId));
+    }
+
+    /** 查询我的收藏。 */
+    @Operation(summary = "查询我的收藏菜谱")
+    @GetMapping("/favorites")
+    public TableDataInfo favorites(@Valid RecipeQuery query)
+    {
+        startPage();
+        return getDataTable(recipeService.listFavorites(getUserId(), query));
+    }
+
+    /** 点赞菜谱。 */
+    @Operation(summary = "点赞菜谱")
+    @PostMapping("/{recipeId}/likes")
+    @Log(title = "菜谱点赞", businessType = BusinessType.UPDATE)
+    public AjaxResult like(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId)
+    {
+        recipeService.like(recipeId, getUserId());
+        return success();
+    }
+
+    /** 取消点赞菜谱。 */
+    @Operation(summary = "取消点赞菜谱")
+    @DeleteMapping("/{recipeId}/likes")
+    @Log(title = "菜谱点赞", businessType = BusinessType.UPDATE)
+    public AjaxResult unlike(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId)
+    {
+        recipeService.unlike(recipeId, getUserId());
+        return success();
+    }
+
+    /** 收藏菜谱。 */
+    @Operation(summary = "收藏菜谱")
+    @PostMapping("/{recipeId}/favorites")
+    @Log(title = "菜谱收藏", businessType = BusinessType.INSERT)
+    public AjaxResult favorite(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId)
+    {
+        recipeService.favorite(recipeId, getUserId());
+        return success();
+    }
+
+    /** 取消收藏菜谱。 */
+    @Operation(summary = "取消收藏菜谱")
+    @DeleteMapping("/{recipeId}/favorites")
+    @Log(title = "菜谱收藏", businessType = BusinessType.DELETE)
+    public AjaxResult unfavorite(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId)
+    {
+        recipeService.unfavorite(recipeId, getUserId());
+        return success();
+    }
+
+    /** 查询菜谱评论。 */
+    @Operation(summary = "查询菜谱评论")
+    @GetMapping("/{recipeId}/comments")
+    public TableDataInfo comments(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId)
+    {
+        startPage();
+        return getDataTable(recipeCommentService.listComments(recipeId, getUserId()));
+    }
+
+    /** 发布菜谱评论或回复。 */
+    @Operation(summary = "发布菜谱评论或回复")
+    @PostMapping("/{recipeId}/comments")
+    @Log(title = "菜谱评论", businessType = BusinessType.INSERT)
+    public AjaxResult createComment(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId,
+            @Valid @RequestBody RecipeCommentRequest request)
+    {
+        AjaxResult result = success();
+        result.put("commentId", recipeCommentService.createComment(recipeId, getUserId(), request));
+        return result;
+    }
+
+    /** 删除我的菜谱评论。 */
+    @Operation(summary = "删除我的菜谱评论")
+    @DeleteMapping("/{recipeId}/comments/{commentId}")
+    @Log(title = "菜谱评论", businessType = BusinessType.DELETE)
+    public AjaxResult deleteComment(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId,
+            @Parameter(description = "评论ID", required = true) @PathVariable @Positive Long commentId)
+    {
+        recipeCommentService.deleteComment(recipeId, commentId, getUserId());
+        return success();
+    }
+
+    /** 点赞评论。 */
+    @Operation(summary = "点赞菜谱评论")
+    @PostMapping("/{recipeId}/comments/{commentId}/likes")
+    @Log(title = "菜谱评论点赞", businessType = BusinessType.UPDATE)
+    public AjaxResult likeComment(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId,
+            @Parameter(description = "评论ID", required = true) @PathVariable @Positive Long commentId)
+    {
+        recipeCommentService.likeComment(recipeId, commentId, getUserId());
+        return success();
+    }
+
+    /** 取消点赞评论。 */
+    @Operation(summary = "取消点赞菜谱评论")
+    @DeleteMapping("/{recipeId}/comments/{commentId}/likes")
+    @Log(title = "菜谱评论点赞", businessType = BusinessType.UPDATE)
+    public AjaxResult unlikeComment(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId,
+            @Parameter(description = "评论ID", required = true) @PathVariable @Positive Long commentId)
+    {
+        recipeCommentService.unlikeComment(recipeId, commentId, getUserId());
+        return success();
     }
 
     /** 查询当前用户的菜谱。 */

@@ -33,6 +33,8 @@ public class RecipeResponse
     private Integer likeCount;
     private Integer favoriteCount;
     private Integer commentCount;
+    private Boolean liked;
+    private Boolean favorited;
     private Integer viewCount;
     private LocalDateTime publishedTime;
     private LocalDateTime createTime;

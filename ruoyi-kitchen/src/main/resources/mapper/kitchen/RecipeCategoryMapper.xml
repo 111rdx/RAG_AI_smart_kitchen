@@ -18,7 +18,9 @@
     <sql id="categoryColumns">
         c.category_id, c.category_code, c.category_name, c.icon, c.theme_color, c.description, c.sort_no, c.status,
         c.create_time, c.update_time,
-        (SELECT COUNT(1) FROM ms_recipe r WHERE r.category_id = c.category_id AND r.del_flag = '0') AS recipe_count
+        (SELECT COUNT(1) FROM ms_recipe r
+         WHERE r.category_id = c.category_id AND r.del_flag = '0'
+           AND r.audit_status = '2' AND r.publish_status = '1') AS recipe_count
     </sql>
 
     <select id="selectEnabledList" resultMap="CategoryResponseMap">
@@ -40,6 +42,12 @@
     </select>
 
     <select id="countReferencedRecipes" resultType="int">
-        SELECT COUNT(1) FROM ms_recipe WHERE category_id = #{categoryId} AND del_flag = '0'
+        SELECT COUNT(1) FROM ms_recipe WHERE category_id = #{categoryId}
     </select>
+
+    <delete id="deleteIfUnreferenced">
+        DELETE FROM ms_recipe_category
+        WHERE category_id = #{categoryId}
+          AND NOT EXISTS (SELECT 1 FROM ms_recipe WHERE category_id = #{categoryId})
+    </delete>
 </mapper>

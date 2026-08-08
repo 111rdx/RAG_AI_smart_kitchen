@@ -205,6 +205,12 @@ public class RecipeServiceImpl implements IRecipeService
     }
 
     @Override
+    public List<RecipeResponse> listReview(RecipeQuery query)
+    {
+        return toResponses(recipeMapper.selectReviewList(query), null);
+    }
+
+    @Override
     public RecipeResponse getAdmin(Long recipeId)
     {
         RecipeRecord recipe = recipeMapper.selectAdminById(recipeId);
@@ -326,14 +332,13 @@ public class RecipeServiceImpl implements IRecipeService
         return recipe;
     }
 
-    private RecipeRecord requirePublic(Long recipeId)
+    private void requirePublic(Long recipeId)
     {
         RecipeRecord recipe = recipeMapper.selectPublicById(recipeId);
         if (recipe == null)
         {
             throw new ServiceException("菜谱不存在或暂未公开");
         }
-        return recipe;
     }
 
     private Recipe requireAdmin(Long recipeId)

@@ -11,6 +11,8 @@ import com.ruoyi.mapper.RecipeCategoryMapper;
 import com.ruoyi.service.IRecipeCategoryService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,7 +55,14 @@ public class RecipeCategoryServiceImpl implements IRecipeCategoryService
         RecipeCategory category = new RecipeCategory();
         category.setParentId(ROOT_CATEGORY_ID);
         applyRequest(category, request, true);
-        categoryMapper.insert(category);
+        try
+        {
+            categoryMapper.insert(category);
+        }
+        catch (DuplicateKeyException e)
+        {
+            throw new ServiceException("分类编码已存在");
+        }
         return category.getCategoryId();
     }
 
@@ -75,11 +84,22 @@ public class RecipeCategoryServiceImpl implements IRecipeCategoryService
     public void delete(Long categoryId)
     {
         requireCategory(categoryId);
+        try
+        {
+            if (categoryMapper.deleteIfUnreferenced(categoryId) > 0)
+            {
+                return;
+            }
+        }
+        catch (DataIntegrityViolationException e)
+        {
+            throw new ServiceException("分类下仍有菜谱，不能删除，请先停用分类或处理关联菜谱");
+        }
         if (categoryMapper.countReferencedRecipes(categoryId) > 0)
         {
             throw new ServiceException("分类下仍有菜谱，不能删除，请先停用分类或处理关联菜谱");
         }
-        categoryMapper.deleteById(categoryId);
+        throw new ServiceException("菜谱分类不存在或已删除");
     }
 
     @Override

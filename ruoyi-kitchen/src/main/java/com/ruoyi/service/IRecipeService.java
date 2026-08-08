@@ -37,6 +37,8 @@ public interface IRecipeService
 
     List<RecipeResponse> listAdmin(RecipeQuery query);
 
+    List<RecipeResponse> listReview(RecipeQuery query);
+
     RecipeResponse getAdmin(Long recipeId);
 
     RecipeReviewSummaryResponse getReviewSummary();

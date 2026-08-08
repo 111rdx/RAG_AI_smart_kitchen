@@ -113,7 +113,7 @@ public class RecipeAdminController extends BaseController
     public TableDataInfo reviews(@Valid RecipeQuery query)
     {
         startPage();
-        return getDataTable(recipeService.listAdmin(query));
+        return getDataTable(recipeService.listReview(query));
     }
 
     /** 查询审核统计。 */

@@ -72,6 +72,7 @@
         INNER JOIN ms_recipe_category c ON c.category_id = r.category_id
         INNER JOIN sys_user u ON u.user_id = r.author_id
         WHERE r.recipe_id = #{recipeId} AND r.del_flag = '0' AND r.audit_status = '2' AND r.publish_status = '1'
+          AND c.status = '0'
     </select>
 
     <select id="selectFavoritePublicList" resultMap="RecipeRecordMap">
@@ -106,6 +107,15 @@
         LEFT JOIN ms_recipe_category c ON c.category_id = r.category_id
         INNER JOIN sys_user u ON u.user_id = r.author_id
         WHERE r.del_flag = '0'
+        <include refid="queryConditions"/>
+        ORDER BY r.update_time DESC, r.recipe_id DESC
+    </select>
+
+    <select id="selectReviewList" resultMap="RecipeRecordMap">
+        SELECT <include refid="recipeColumns"/> FROM ms_recipe r
+        LEFT JOIN ms_recipe_category c ON c.category_id = r.category_id
+        INNER JOIN sys_user u ON u.user_id = r.author_id
+        WHERE r.del_flag = '0' AND r.audit_status IN ('1', '2', '3')
         <include refid="queryConditions"/>
         ORDER BY r.update_time DESC, r.recipe_id DESC
     </select>

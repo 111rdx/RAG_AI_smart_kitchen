@@ -16,4 +16,6 @@ public interface RecipeCategoryMapper extends BaseMapper<RecipeCategory>
     RecipeCategoryResponse selectAdminById(Long categoryId);
 
     int countReferencedRecipes(Long categoryId);
+
+    int deleteIfUnreferenced(Long categoryId);
 }

@@ -24,6 +24,8 @@ public interface RecipeMapper extends BaseMapper<Recipe>
 
     List<RecipeRecord> selectAdminList(@Param("query") RecipeQuery query);
 
+    List<RecipeRecord> selectReviewList(@Param("query") RecipeQuery query);
+
     RecipeRecord selectAdminById(Long recipeId);
 
     int increaseViewCount(Long recipeId);

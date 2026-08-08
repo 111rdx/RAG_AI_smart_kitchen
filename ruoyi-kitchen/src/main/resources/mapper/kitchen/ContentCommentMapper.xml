@@ -15,6 +15,20 @@
         <result property="createTime" column="create_time"/>
     </resultMap>
 
+    <resultMap id="FeedCommentResponseMap" type="com.ruoyi.domain.vo.FeedCommentResponse">
+        <id property="commentId" column="comment_id"/>
+        <result property="parentCommentId" column="parent_comment_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="userName" column="user_name"/>
+        <result property="userAvatar" column="user_avatar"/>
+        <result property="replyUserId" column="reply_user_id"/>
+        <result property="replyUserName" column="reply_user_name"/>
+        <result property="content" column="content"/>
+        <result property="likeCount" column="like_count"/>
+        <result property="liked" column="liked"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
     <select id="selectNormalById" resultType="com.ruoyi.domain.entity.ContentComment">
         SELECT comment_id, target_type, target_id, user_id, parent_comment_id, reply_user_id, content, like_count,
                status, create_time, update_time
@@ -52,6 +66,28 @@
         ORDER BY c.create_time , c.comment_id
     </select>
 
+    <select id="selectFeedRootComments" resultMap="FeedCommentResponseMap">
+        SELECT <include refid="commentColumns"/>
+        FROM ms_comment c
+        INNER JOIN sys_user u ON u.user_id = c.user_id
+        LEFT JOIN sys_user reply_user ON reply_user.user_id = c.reply_user_id
+        WHERE c.target_type = '1' AND c.target_id = #{feedId} AND c.parent_comment_id = 0 AND c.status = '0'
+        ORDER BY c.create_time DESC, c.comment_id DESC
+    </select>
+
+    <select id="selectFeedReplies" resultMap="FeedCommentResponseMap">
+        SELECT <include refid="commentColumns"/>
+        FROM ms_comment c
+        INNER JOIN sys_user u ON u.user_id = c.user_id
+        LEFT JOIN sys_user reply_user ON reply_user.user_id = c.reply_user_id
+        WHERE c.target_type = '1' AND c.target_id = #{feedId} AND c.status = '0'
+          AND c.parent_comment_id IN
+        <foreach collection="parentCommentIds" item="parentCommentId" open="(" separator="," close=")">
+            #{parentCommentId}
+        </foreach>
+        ORDER BY c.create_time, c.comment_id
+    </select>
+
     <update id="hideNormalById">
         UPDATE ms_comment SET status = '1'
         WHERE comment_id = #{commentId} AND status = '0'
@@ -60,6 +96,12 @@
     <update id="hideNormalByRootCommentId">
         UPDATE ms_comment SET status = '1'
         WHERE target_type = '0' AND target_id = #{recipeId} AND status = '0'
+          AND (comment_id = #{rootCommentId} OR parent_comment_id = #{rootCommentId})
+    </update>
+
+    <update id="hideNormalByFeedRootCommentId">
+        UPDATE ms_comment SET status = '1'
+        WHERE target_type = '1' AND target_id = #{feedId} AND status = '0'
           AND (comment_id = #{rootCommentId} OR parent_comment_id = #{rootCommentId})
     </update>
 

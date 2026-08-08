@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mapper.FeedMapper">
+    <resultMap id="FeedRecordMap" type="com.ruoyi.domain.vo.FeedRecord">
+        <id property="feedId" column="feed_id"/>
+        <result property="authorId" column="author_id"/>
+        <result property="authorName" column="author_name"/>
+        <result property="authorAvatar" column="author_avatar"/>
+        <result property="recipeId" column="recipe_id"/>
+        <result property="recipeTitle" column="recipe_title"/>
+        <result property="recipeCoverUrl" column="recipe_cover_url"/>
+        <result property="recipeDifficulty" column="recipe_difficulty"/>
+        <result property="recipeCookMinutes" column="recipe_cook_minutes"/>
+        <result property="content" column="content"/>
+        <result property="mediaJson" column="media_json"/>
+        <result property="topicsJson" column="topics_json"/>
+        <result property="location" column="location"/>
+        <result property="visibility" column="visibility"/>
+        <result property="auditStatus" column="audit_status"/>
+        <result property="rejectReason" column="reject_reason"/>
+        <result property="likeCount" column="like_count"/>
+        <result property="commentCount" column="comment_count"/>
+        <result property="publishedTime" column="published_time"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <sql id="feedColumns">
+        f.feed_id, f.author_id, f.recipe_id, f.content, f.media_json, f.topics_json, f.location, f.visibility,
+        f.audit_status, f.reject_reason, f.like_count, f.comment_count, f.published_time, f.create_time, f.update_time,
+        u.nick_name AS author_name, u.avatar AS author_avatar, r.title AS recipe_title, r.cover_url AS recipe_cover_url,
+        r.difficulty AS recipe_difficulty, r.cook_minutes AS recipe_cook_minutes
+    </sql>
+
+    <sql id="feedJoins">
+        INNER JOIN sys_user u ON u.user_id = f.author_id
+        LEFT JOIN ms_recipe r ON r.recipe_id = f.recipe_id AND r.del_flag = '0'
+            AND r.audit_status = '2' AND r.publish_status = '1'
+    </sql>
+
+    <sql id="queryConditions">
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (f.content LIKE CONCAT('%', #{query.keyword}, '%') OR u.nick_name LIKE CONCAT('%', #{query.keyword}, '%'))
+        </if>
+        <if test="query.topic != null and query.topic != ''">
+            AND JSON_CONTAINS(COALESCE(f.topics_json, JSON_ARRAY()), JSON_QUOTE(#{query.topic}))
+        </if>
+        <if test="query.auditStatus != null and query.auditStatus != ''">AND f.audit_status = #{query.auditStatus}</if>
+        <if test="query.visibility != null and query.visibility != ''">AND f.visibility = #{query.visibility}</if>
+    </sql>
+
+    <select id="selectPublicList" resultMap="FeedRecordMap">
+        SELECT <include refid="feedColumns"/> FROM ms_feed f
+        <include refid="feedJoins"/>
+        WHERE f.del_flag = '0' AND f.audit_status = '1' AND f.visibility = '0'
+        <include refid="queryConditions"/>
+        ORDER BY f.published_time DESC, f.feed_id DESC
+    </select>
+
+    <select id="selectFollowingList" resultMap="FeedRecordMap">
+        SELECT <include refid="feedColumns"/> FROM ms_user_follow follow_relation
+        INNER JOIN ms_feed f ON f.author_id = follow_relation.followed_id
+        <include refid="feedJoins"/>
+        WHERE follow_relation.follower_id = #{userId}
+          AND f.del_flag = '0' AND f.audit_status = '1' AND f.visibility = '0'
+        <include refid="queryConditions"/>
+        ORDER BY f.published_time DESC, f.feed_id DESC
+    </select>
+
+    <select id="selectFavoritePublicList" resultMap="FeedRecordMap">
+        SELECT <include refid="feedColumns"/> FROM ms_content_interaction i
+        INNER JOIN ms_feed f ON f.feed_id = i.target_id
+        <include refid="feedJoins"/>
+        WHERE i.user_id = #{userId} AND i.target_type = '1' AND i.action_type = '1'
+          AND f.del_flag = '0' AND f.audit_status = '1' AND f.visibility = '0'
+        <include refid="queryConditions"/>
+        ORDER BY i.create_time DESC, f.feed_id DESC
+    </select>
+
+    <select id="selectPublicById" resultMap="FeedRecordMap">
+        SELECT <include refid="feedColumns"/> FROM ms_feed f
+        <include refid="feedJoins"/>
+        WHERE f.feed_id = #{feedId} AND f.del_flag = '0' AND f.audit_status = '1' AND f.visibility = '0'
+    </select>
+
+    <select id="selectOwnerList" resultMap="FeedRecordMap">
+        SELECT <include refid="feedColumns"/> FROM ms_feed f
+        <include refid="feedJoins"/>
+        WHERE f.author_id = #{authorId} AND f.del_flag = '0'
+        <include refid="queryConditions"/>
+        ORDER BY f.update_time DESC, f.feed_id DESC
+    </select>
+
+    <select id="selectOwnerById" resultMap="FeedRecordMap">
+        SELECT <include refid="feedColumns"/> FROM ms_feed f
+        <include refid="feedJoins"/>
+        WHERE f.feed_id = #{feedId} AND f.author_id = #{authorId} AND f.del_flag = '0'
+    </select>
+
+    <select id="selectAdminList" resultMap="FeedRecordMap">
+        SELECT <include refid="feedColumns"/> FROM ms_feed f
+        <include refid="feedJoins"/>
+        WHERE f.del_flag = '0'
+        <include refid="queryConditions"/>
+        ORDER BY f.update_time DESC, f.feed_id DESC
+    </select>
+
+    <select id="selectAdminById" resultMap="FeedRecordMap">
+        SELECT <include refid="feedColumns"/> FROM ms_feed f
+        <include refid="feedJoins"/>
+        WHERE f.feed_id = #{feedId} AND f.del_flag = '0'
+    </select>
+
+    <select id="selectHotTopics" resultType="com.ruoyi.domain.vo.FeedTopicResponse">
+        SELECT topic.topic, COUNT(*) AS feed_count
+        FROM ms_feed f
+        JOIN JSON_TABLE(COALESCE(f.topics_json, JSON_ARRAY()), '$[*]' COLUMNS(topic VARCHAR(50) PATH '$')) topic
+        WHERE f.del_flag = '0' AND f.audit_status = '1' AND f.visibility = '0'
+        GROUP BY topic.topic
+        ORDER BY feed_count DESC, topic.topic
+        LIMIT #{limit}
+    </select>
+
+    <update id="increaseLikeCount">
+        UPDATE ms_feed SET like_count = like_count + 1
+        WHERE feed_id = #{feedId} AND del_flag = '0' AND audit_status = '1' AND visibility = '0'
+    </update>
+
+    <update id="decreaseLikeCount">
+        UPDATE ms_feed SET like_count = GREATEST(like_count - 1, 0)
+        WHERE feed_id = #{feedId} AND del_flag = '0' AND audit_status = '1' AND visibility = '0'
+    </update>
+
+    <update id="increaseCommentCount">
+        UPDATE ms_feed SET comment_count = comment_count + 1
+        WHERE feed_id = #{feedId} AND del_flag = '0' AND audit_status = '1' AND visibility = '0'
+    </update>
+
+    <update id="decreaseCommentCount">
+        UPDATE ms_feed SET comment_count = GREATEST(comment_count - #{count}, 0)
+        WHERE feed_id = #{feedId} AND del_flag = '0'
+    </update>
+</mapper>

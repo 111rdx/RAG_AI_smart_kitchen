@@ -13,6 +13,7 @@ import com.ruoyi.domain.entity.Recipe;
 import com.ruoyi.domain.vo.RecipeRecord;
 import com.ruoyi.domain.vo.RecipeResponse;
 import com.ruoyi.domain.vo.RecipeReviewSummaryResponse;
+import com.ruoyi.domain.vo.RecipeShareResponse;
 import com.ruoyi.enums.common.CodeValue;
 import com.ruoyi.enums.community.ContentActionType;
 import com.ruoyi.enums.community.ContentTargetType;
@@ -64,6 +65,19 @@ public class RecipeServiceImpl implements IRecipeService
         recipeMapper.increaseViewCount(recipeId);
         recipe.setViewCount(recipe.getViewCount() + 1);
         return toResponses(Collections.singletonList(recipe), userId).get(0);
+    }
+
+    @Override
+    public RecipeShareResponse getShareInfo(Long recipeId)
+    {
+        RecipeRecord recipe = requirePublic(recipeId);
+        RecipeShareResponse response = new RecipeShareResponse();
+        response.setRecipeId(recipe.getRecipeId());
+        response.setTitle(recipe.getTitle());
+        response.setSummary(recipe.getSummary());
+        response.setCoverUrl(recipe.getCoverUrl());
+        response.setSharePath("/recipes/" + recipe.getRecipeId());
+        return response;
     }
 
     @Override

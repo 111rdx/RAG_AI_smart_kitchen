@@ -49,6 +49,14 @@ public class RecipeController extends BaseController
         return success(recipeService.getPublic(getUserId(), recipeId));
     }
 
+    /** 获取客户端分享所需的标准化元数据。 */
+    @Operation(summary = "查询菜谱分享信息")
+    @GetMapping("/{recipeId}/share")
+    public AjaxResult shareInfo(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId)
+    {
+        return success(recipeService.getShareInfo(recipeId));
+    }
+
     /** 查询我的收藏。 */
     @Operation(summary = "查询我的收藏菜谱")
     @GetMapping("/favorites")

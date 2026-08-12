@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.ruoyi.common.core.domain.entity.SysUser;
 import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.StringUtils;
-import com.ruoyi.event.UserPushEvent;
 import com.ruoyi.domain.dto.AnnouncementRequest;
 import com.ruoyi.domain.dto.CreateGroupRequest;
 import com.ruoyi.domain.dto.SendMessageRequest;
@@ -12,34 +11,22 @@ import com.ruoyi.domain.entity.ChatMessage;
 import com.ruoyi.domain.entity.Conversation;
 import com.ruoyi.domain.entity.ConversationMember;
 import com.ruoyi.domain.entity.GroupAnnouncement;
-import com.ruoyi.domain.vo.AnnouncementResponse;
-import com.ruoyi.domain.vo.AdminGroupDetailResponse;
-import com.ruoyi.domain.vo.ConversationMemberResponse;
-import com.ruoyi.domain.vo.ConversationResponse;
-import com.ruoyi.domain.vo.MessageResponse;
-import com.ruoyi.enums.message.ConversationMemberStatus;
-import com.ruoyi.enums.message.ConversationStatus;
-import com.ruoyi.enums.message.ConversationType;
-import com.ruoyi.enums.message.MemberRole;
-import com.ruoyi.enums.message.MessageStatus;
-import com.ruoyi.enums.message.MessageType;
-import com.ruoyi.mapper.ChatMessageMapper;
-import com.ruoyi.mapper.ConversationMapper;
-import com.ruoyi.mapper.ConversationMemberMapper;
-import com.ruoyi.mapper.FeedMapper;
-import com.ruoyi.mapper.GroupAnnouncementMapper;
-import com.ruoyi.mapper.RecipeMapper;
+import com.ruoyi.domain.vo.*;
+import com.ruoyi.enums.message.*;
+import com.ruoyi.mapper.*;
 import com.ruoyi.service.IMessageService;
 import com.ruoyi.service.INotificationService;
+import com.ruoyi.service.IUserPrivacyService;
 import com.ruoyi.system.mapper.SysUserMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -54,7 +41,7 @@ public class MessageServiceImpl implements IMessageService
     private final FeedMapper feedMapper;
     private final SysUserMapper userMapper;
     private final INotificationService notificationService;
-    private final ApplicationEventPublisher eventPublisher;
+    private final IUserPrivacyService privacyService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -62,6 +49,7 @@ public class MessageServiceImpl implements IMessageService
     {
         if (userId.equals(recipientId)) throw new ServiceException("不能与自己发起私信");
         requireEnabledUser(recipientId);
+        requireNoBlockedRelationship(userId, recipientId);
         String pairKey = pairKey(userId, recipientId);
         Conversation existing = conversationMapper.selectPrivateByPairKey(pairKey);
         if (existing != null) return existing.getConversationId();
@@ -81,6 +69,7 @@ public class MessageServiceImpl implements IMessageService
     {
         Set<Long> memberIds = uniqueMembers(request.getMemberIds(), userId);
         memberIds.forEach(this::requireEnabledUser);
+        validateGroupMembers(userId, memberIds);
         Conversation group = new Conversation();
         group.setConversationType(ConversationType.GROUP.getValue());
         group.setGroupName(request.getName().trim());
@@ -144,7 +133,7 @@ public class MessageServiceImpl implements IMessageService
         MessageResponse response = messageMapper.selectResponseById(message.getMessageId());
         for (ConversationMemberResponse member : conversationMapper.selectMembers(conversationId))
         {
-            if (!userId.equals(member.getUserId())) eventPublisher.publishEvent(new UserPushEvent(member.getUserId(), "/queue/messages", response));
+            if (!userId.equals(member.getUserId())) notificationService.pushMessage(member.getUserId(), response);
         }
         return response;
     }
@@ -171,13 +160,21 @@ public class MessageServiceImpl implements IMessageService
     {
         requireGroupOperator(conversationId, userId);
         Set<Long> candidates = uniqueMembers(memberIds, null);
+        List<Long> currentMemberIds = new ArrayList<>(conversationMapper.selectMembers(conversationId).stream()
+                .map(ConversationMemberResponse::getUserId).toList());
         for (Long memberId : candidates)
         {
             requireEnabledUser(memberId);
+            for (Long currentMemberId : currentMemberIds)
+            {
+                requireNoBlockedRelationship(currentMemberId, memberId);
+            }
             ConversationMember member = memberMapper.selectMember(conversationId, memberId);
+            boolean joined = false;
             if (member == null)
             {
                 insertMember(conversationId, memberId, MemberRole.MEMBER.getValue());
+                joined = true;
             }
             else if (ConversationMemberStatus.EXITED_OR_REMOVED.matches(member.getMemberStatus()))
             {
@@ -185,8 +182,13 @@ public class MessageServiceImpl implements IMessageService
                         .eq(ConversationMember::getUserId, memberId).set(ConversationMember::getMemberStatus,
                                 ConversationMemberStatus.NORMAL.getValue()).set(ConversationMember::getMemberRole,
                                         MemberRole.MEMBER.getValue()));
+                joined = true;
             }
-            notificationService.create(memberId, "GROUP_INVITE", "你已加入群聊", "你被邀请加入群聊", "GROUP", conversationId);
+            if (joined)
+            {
+                notificationService.create(memberId, "GROUP_INVITE", "你已加入群聊", "你被邀请加入群聊", "GROUP", conversationId);
+                currentMemberIds.add(memberId);
+            }
         }
     }
 
@@ -251,6 +253,14 @@ public class MessageServiceImpl implements IMessageService
         announcement.setContent(request.getContent().trim());
         announcement.setPinned(request.getPinned());
         announcementMapper.insert(announcement);
+        for (ConversationMemberResponse member : conversationMapper.selectMembers(conversationId))
+        {
+            if (!userId.equals(member.getUserId()))
+            {
+                notificationService.create(member.getUserId(), "GROUP_ANNOUNCEMENT", "群公告：" + announcement.getTitle(),
+                        announcement.getContent(), "GROUP_ANNOUNCEMENT", announcement.getAnnouncementId());
+            }
+        }
         return announcement.getAnnouncementId();
     }
 
@@ -350,6 +360,7 @@ public class MessageServiceImpl implements IMessageService
             Long recipientId = conversationMapper.selectMembers(conversation.getConversationId()).stream()
                     .map(ConversationMemberResponse::getUserId).filter(id -> !userId.equals(id)).findFirst()
                     .orElseThrow(() -> new ServiceException("私信会话成员异常"));
+            requireNoBlockedRelationship(userId, recipientId);
             if (messageMapper.countMessagesBeforeRecipientReply(conversation.getConversationId(), userId, recipientId) > 0)
             {
                 throw new ServiceException("对方回复前只能发送一条私信");
@@ -430,6 +441,28 @@ public class MessageServiceImpl implements IMessageService
     {
         SysUser user = userMapper.selectUserById(userId);
         if (user == null || !"0".equals(user.getStatus())) throw new ServiceException("用户不存在或已被禁用");
+    }
+
+    private void requireNoBlockedRelationship(Long firstUserId, Long secondUserId)
+    {
+        if (privacyService.hasBlockedRelationship(firstUserId, secondUserId))
+        {
+            throw new ServiceException("双方存在黑名单关系，不能发起该操作");
+        }
+    }
+
+    private void validateGroupMembers(Long ownerId, Set<Long> memberIds)
+    {
+        List<Long> participants = new ArrayList<>();
+        participants.add(ownerId);
+        for (Long memberId : memberIds)
+        {
+            for (Long participantId : participants)
+            {
+                requireNoBlockedRelationship(participantId, memberId);
+            }
+            participants.add(memberId);
+        }
     }
 
     private String pairKey(Long firstUserId, Long secondUserId)

@@ -1,9 +1,10 @@
 package com.ruoyi.domain.vo;
 
-import java.time.LocalDateTime;
-import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 /** 用户端或管理端动态响应。 */
 @Getter

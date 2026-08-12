@@ -4,8 +4,8 @@ import com.ruoyi.common.constant.Constants;
 import com.ruoyi.common.core.domain.model.LoginUser;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.framework.web.service.TokenService;
-import java.security.Principal;
 import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
@@ -44,7 +44,7 @@ public class MessageWebSocketConfig implements WebSocketMessageBrokerConfigurer
         registration.interceptors(new ChannelInterceptor()
         {
             @Override
-            public Message<?> preSend(Message<?> message, MessageChannel channel)
+            public Message<?> preSend(@NotNull Message<?> message, @NotNull MessageChannel channel)
             {
                 StompHeaderAccessor accessor = StompHeaderAccessor.wrap(message);
                 if (StompCommand.CONNECT.equals(accessor.getCommand()))
@@ -56,7 +56,7 @@ public class MessageWebSocketConfig implements WebSocketMessageBrokerConfigurer
                     LoginUser loginUser = tokenService.getLoginUser(authorization);
                     if (loginUser == null) throw new IllegalArgumentException("WebSocket 登录已失效");
                     tokenService.verifyToken(loginUser);
-                    accessor.setUser((Principal) () -> String.valueOf(loginUser.getUserId()));
+                    accessor.setUser(() -> String.valueOf(loginUser.getUserId()));
                 }
                 return message;
             }

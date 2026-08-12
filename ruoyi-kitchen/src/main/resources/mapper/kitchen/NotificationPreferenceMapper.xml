@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mapper.NotificationPreferenceMapper">
+    <insert id="upsert">
+        INSERT INTO ms_notification_preference (user_id, push_enabled, message_enabled, like_enabled, comment_enabled)
+        VALUES (#{userId}, #{pushEnabled}, #{messageEnabled}, #{likeEnabled}, #{commentEnabled})
+        ON DUPLICATE KEY UPDATE push_enabled = VALUES(push_enabled), message_enabled = VALUES(message_enabled),
+            like_enabled = VALUES(like_enabled), comment_enabled = VALUES(comment_enabled)
+    </insert>
+</mapper>

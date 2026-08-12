@@ -1,8 +1,9 @@
 package com.ruoyi.domain.vo;
 
-import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
+
+import java.time.LocalDateTime;
 
 /** Mapper 查询使用的内部投影，避免把 JSON 存储字段暴露给接口。 */
 @Getter

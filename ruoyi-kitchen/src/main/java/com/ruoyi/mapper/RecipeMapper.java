@@ -5,9 +5,10 @@ import com.ruoyi.domain.dto.RecipeQuery;
 import com.ruoyi.domain.entity.Recipe;
 import com.ruoyi.domain.vo.RecipeRecord;
 import com.ruoyi.domain.vo.RecipeReviewSummaryResponse;
-import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+
+import java.util.List;
 
 @Mapper
 public interface RecipeMapper extends BaseMapper<Recipe>

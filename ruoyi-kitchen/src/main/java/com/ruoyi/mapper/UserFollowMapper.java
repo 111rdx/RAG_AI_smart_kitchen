@@ -1,9 +1,10 @@
 package com.ruoyi.mapper;
 
-import java.util.Collection;
-import java.util.Set;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+
+import java.util.Collection;
+import java.util.Set;
 
 @Mapper
 public interface UserFollowMapper

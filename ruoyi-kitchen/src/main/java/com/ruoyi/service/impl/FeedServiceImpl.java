@@ -12,27 +12,20 @@ import com.ruoyi.domain.vo.FeedRecord;
 import com.ruoyi.domain.vo.FeedResponse;
 import com.ruoyi.domain.vo.FeedTopicResponse;
 import com.ruoyi.enums.common.CodeValue;
-import com.ruoyi.enums.community.ContentActionType;
-import com.ruoyi.enums.community.ContentTargetType;
-import com.ruoyi.enums.community.FeedAuditStatus;
-import com.ruoyi.enums.community.FeedDeleteFlag;
-import com.ruoyi.enums.community.FeedVisibility;
+import com.ruoyi.enums.community.*;
 import com.ruoyi.mapper.ContentInteractionMapper;
 import com.ruoyi.mapper.FeedMapper;
 import com.ruoyi.mapper.RecipeMapper;
 import com.ruoyi.mapper.UserFollowMapper;
 import com.ruoyi.service.IFeedService;
 import com.ruoyi.service.INotificationService;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
+import com.ruoyi.service.IUserPrivacyService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -44,12 +37,13 @@ public class FeedServiceImpl implements IFeedService
     private final UserFollowMapper userFollowMapper;
     private final ObjectMapper objectMapper;
     private final INotificationService notificationService;
+    private final IUserPrivacyService privacyService;
 
     /** 保持既有单元测试和历史调用方的构造器兼容；运行时使用 Lombok 生成的完整构造器。 */
     public FeedServiceImpl(FeedMapper feedMapper, RecipeMapper recipeMapper, ContentInteractionMapper interactionMapper,
             UserFollowMapper userFollowMapper, ObjectMapper objectMapper)
     {
-        this(feedMapper, recipeMapper, interactionMapper, userFollowMapper, objectMapper, null);
+        this(feedMapper, recipeMapper, interactionMapper, userFollowMapper, objectMapper, null, null);
     }
 
     @Override
@@ -151,11 +145,15 @@ public class FeedServiceImpl implements IFeedService
     @Override
     public void like(Long userId, Long feedId)
     {
-        requirePublic(feedId);
+        FeedRecord feed = requirePublic(feedId);
         if (interactionMapper.insertIgnore(userId, ContentTargetType.FEED.getValue(), feedId,
                 ContentActionType.LIKE.getValue()) > 0)
         {
             feedMapper.increaseLikeCount(feedId);
+            if (!userId.equals(feed.getAuthorId()))
+            {
+                notify(feed.getAuthorId(), "FEED_LIKE", "动态收获了一个赞", "你的动态收到了新的点赞", "FEED", feedId);
+            }
         }
     }
 
@@ -200,7 +198,14 @@ public class FeedServiceImpl implements IFeedService
         {
             throw new ServiceException("用户不存在");
         }
-        userFollowMapper.insertIgnore(followerId, followedId);
+        if (privacyService != null && privacyService.hasBlockedRelationship(followerId, followedId))
+        {
+            throw new ServiceException("双方存在黑名单关系，不能关注");
+        }
+        if (userFollowMapper.insertIgnore(followerId, followedId) > 0)
+        {
+            notify(followedId, "USER_FOLLOW", "有新用户关注了你", "有用户刚刚关注了你", "USER", followerId);
+        }
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -274,10 +279,12 @@ public class FeedServiceImpl implements IFeedService
 
     private void notifyAudit(Long userId, String title, String content, Long feedId)
     {
-        if (notificationService != null)
-        {
-            notificationService.create(userId, "FEED_AUDIT", title, content, "FEED", feedId);
-        }
+        notify(userId, "FEED_AUDIT", title, content, "FEED", feedId);
+    }
+
+    private void notify(Long userId, String type, String title, String content, String targetType, Long targetId)
+    {
+        if (notificationService != null) notificationService.create(userId, type, title, content, targetType, targetId);
     }
 
     private void validateRecipe(Long recipeId)
@@ -321,12 +328,14 @@ public class FeedServiceImpl implements IFeedService
         return feed;
     }
 
-    private void requirePublic(Long feedId)
+    private FeedRecord requirePublic(Long feedId)
     {
-        if (feedMapper.selectPublicById(feedId) == null)
+        FeedRecord feed = feedMapper.selectPublicById(feedId);
+        if (feed == null)
         {
             throw new ServiceException("动态不存在或暂未公开");
         }
+        return feed;
     }
 
     private void requirePending(Feed feed)

@@ -7,6 +7,7 @@ import com.ruoyi.domain.vo.AnnouncementResponse;
 import com.ruoyi.domain.vo.ConversationMemberResponse;
 import com.ruoyi.domain.vo.ConversationResponse;
 import com.ruoyi.domain.vo.MessageResponse;
+
 import java.util.List;
 
 public interface IMessageService

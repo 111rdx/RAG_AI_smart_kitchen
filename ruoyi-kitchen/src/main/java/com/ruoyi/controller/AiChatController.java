@@ -5,7 +5,6 @@ import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.service.IAiChatService;
 import io.swagger.annotations.Api;
 import jakarta.annotation.Resource;
-import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;

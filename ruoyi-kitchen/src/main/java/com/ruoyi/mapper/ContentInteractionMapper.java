@@ -2,10 +2,11 @@ package com.ruoyi.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.ruoyi.domain.entity.ContentInteraction;
-import java.util.Collection;
-import java.util.Set;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+
+import java.util.Collection;
+import java.util.Set;
 
 @Mapper
 public interface ContentInteractionMapper extends BaseMapper<ContentInteraction>

@@ -10,30 +10,30 @@ import com.ruoyi.domain.dto.RecipeQuery;
 import com.ruoyi.domain.dto.RecipeSaveRequest;
 import com.ruoyi.domain.dto.RecipeStepRequest;
 import com.ruoyi.domain.entity.Recipe;
+import com.ruoyi.domain.vo.RecipeRecord;
+import com.ruoyi.domain.vo.RecipeResponse;
+import com.ruoyi.domain.vo.RecipeReviewSummaryResponse;
+import com.ruoyi.enums.common.CodeValue;
 import com.ruoyi.enums.community.ContentActionType;
 import com.ruoyi.enums.community.ContentTargetType;
-import com.ruoyi.enums.common.CodeValue;
 import com.ruoyi.enums.recipe.RecipeAuditStatus;
 import com.ruoyi.enums.recipe.RecipeDeleteFlag;
 import com.ruoyi.enums.recipe.RecipeDifficulty;
 import com.ruoyi.enums.recipe.RecipePublishStatus;
-import com.ruoyi.domain.vo.RecipeRecord;
-import com.ruoyi.domain.vo.RecipeResponse;
-import com.ruoyi.domain.vo.RecipeReviewSummaryResponse;
-import com.ruoyi.mapper.RecipeMapper;
 import com.ruoyi.mapper.ContentInteractionMapper;
+import com.ruoyi.mapper.RecipeMapper;
+import com.ruoyi.service.INotificationService;
 import com.ruoyi.service.IRecipeCategoryService;
 import com.ruoyi.service.IRecipeService;
-import com.ruoyi.service.INotificationService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -76,11 +76,16 @@ public class RecipeServiceImpl implements IRecipeService
     @Override
     public void like(Long recipeId, Long userId)
     {
-        requirePublic(recipeId);
+        RecipeRecord recipe = requirePublic(recipeId);
         if (interactionMapper.insertIgnore(userId, ContentTargetType.RECIPE.getValue(), recipeId,
                 ContentActionType.LIKE.getValue()) > 0)
         {
             recipeMapper.increaseLikeCount(recipeId);
+            if (!userId.equals(recipe.getAuthorId()))
+            {
+                notificationService.create(recipe.getAuthorId(), "RECIPE_LIKE", "菜谱收获了一个赞",
+                        "你的菜谱《" + recipe.getTitle() + "》收到了新的点赞", "RECIPE", recipeId);
+            }
         }
     }
 
@@ -338,13 +343,14 @@ public class RecipeServiceImpl implements IRecipeService
         return recipe;
     }
 
-    private void requirePublic(Long recipeId)
+    private RecipeRecord requirePublic(Long recipeId)
     {
         RecipeRecord recipe = recipeMapper.selectPublicById(recipeId);
         if (recipe == null)
         {
             throw new ServiceException("菜谱不存在或暂未公开");
         }
+        return recipe;
     }
 
     private Recipe requireAdmin(Long recipeId)

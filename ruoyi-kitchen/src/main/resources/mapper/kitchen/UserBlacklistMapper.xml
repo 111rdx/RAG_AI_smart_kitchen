@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mapper.UserBlacklistMapper">
+    <insert id="insertIgnore">
+        INSERT IGNORE INTO ms_user_blacklist (user_id, blocked_user_id) VALUES (#{userId}, #{blockedUserId})
+    </insert>
+    <delete id="deleteByPair">
+        DELETE FROM ms_user_blacklist WHERE user_id = #{userId} AND blocked_user_id = #{blockedUserId}
+    </delete>
+    <select id="existsBlockedRelationship" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM ms_user_blacklist
+            WHERE (user_id = #{firstUserId} AND blocked_user_id = #{secondUserId})
+               OR (user_id = #{secondUserId} AND blocked_user_id = #{firstUserId}))
+    </select>
+    <select id="selectBlockedUsers" resultType="com.ruoyi.domain.vo.BlacklistUserResponse">
+        SELECT u.user_id, u.nick_name, u.avatar, b.create_time AS blocked_time
+        FROM ms_user_blacklist b INNER JOIN sys_user u ON u.user_id = b.blocked_user_id
+        WHERE b.user_id = #{userId} ORDER BY b.create_time DESC, b.blocked_user_id DESC
+    </select>
+</mapper>

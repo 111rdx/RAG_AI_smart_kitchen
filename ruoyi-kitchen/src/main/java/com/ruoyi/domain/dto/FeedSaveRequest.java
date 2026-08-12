@@ -3,9 +3,10 @@ package com.ruoyi.domain.dto;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
-import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
+
+import java.util.List;
 
 /** 发布或重新提交动态请求。 */
 @Getter

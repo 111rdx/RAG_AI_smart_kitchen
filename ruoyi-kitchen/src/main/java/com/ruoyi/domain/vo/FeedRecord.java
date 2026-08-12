@@ -1,8 +1,9 @@
 package com.ruoyi.domain.vo;
 
-import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
+
+import java.time.LocalDateTime;
 
 /** 动态查询的持久层记录，保留 JSON 原始字段供服务层转换。 */
 @Getter

@@ -4,6 +4,7 @@ import com.ruoyi.domain.dto.FeedQuery;
 import com.ruoyi.domain.dto.FeedSaveRequest;
 import com.ruoyi.domain.vo.FeedResponse;
 import com.ruoyi.domain.vo.FeedTopicResponse;
+
 import java.util.List;
 
 public interface IFeedService

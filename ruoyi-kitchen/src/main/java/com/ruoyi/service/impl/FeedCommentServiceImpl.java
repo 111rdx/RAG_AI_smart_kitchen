@@ -4,6 +4,7 @@ import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.domain.dto.FeedCommentRequest;
 import com.ruoyi.domain.entity.ContentComment;
 import com.ruoyi.domain.vo.FeedCommentResponse;
+import com.ruoyi.domain.vo.FeedRecord;
 import com.ruoyi.enums.community.CommentStatus;
 import com.ruoyi.enums.community.ContentActionType;
 import com.ruoyi.enums.community.ContentTargetType;
@@ -11,13 +12,15 @@ import com.ruoyi.mapper.ContentCommentMapper;
 import com.ruoyi.mapper.ContentInteractionMapper;
 import com.ruoyi.mapper.FeedMapper;
 import com.ruoyi.service.IFeedCommentService;
+import com.ruoyi.service.INotificationService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -28,6 +31,7 @@ public class FeedCommentServiceImpl implements IFeedCommentService
     private final FeedMapper feedMapper;
     private final ContentCommentMapper commentMapper;
     private final ContentInteractionMapper interactionMapper;
+    private final INotificationService notificationService;
 
     @Override
     public List<FeedCommentResponse> listComments(Long feedId, Long userId)
@@ -52,7 +56,7 @@ public class FeedCommentServiceImpl implements IFeedCommentService
     @Override
     public Long createComment(Long feedId, Long userId, FeedCommentRequest request)
     {
-        requirePublicFeed(feedId);
+        FeedRecord feed = requirePublicFeed(feedId);
         ContentComment comment = new ContentComment();
         comment.setTargetType(ContentTargetType.FEED.getValue());
         comment.setTargetId(feedId);
@@ -70,6 +74,11 @@ public class FeedCommentServiceImpl implements IFeedCommentService
         }
         commentMapper.insert(comment);
         feedMapper.increaseCommentCount(feedId);
+        Long recipientId = comment.getReplyUserId() == null ? feed.getAuthorId() : comment.getReplyUserId();
+        if (!userId.equals(recipientId))
+        {
+            notificationService.create(recipientId, "FEED_COMMENT", "动态有了新评论", "你的动态收到了新的评论", "FEED", feedId);
+        }
         return comment.getCommentId();
     }
 
@@ -96,11 +105,16 @@ public class FeedCommentServiceImpl implements IFeedCommentService
     public void likeComment(Long feedId, Long commentId, Long userId)
     {
         requirePublicFeed(feedId);
-        requireNormalComment(feedId, commentId);
+        ContentComment comment = requireNormalComment(feedId, commentId);
         if (interactionMapper.insertIgnore(userId, ContentTargetType.COMMENT.getValue(), commentId,
                 ContentActionType.LIKE.getValue()) > 0)
         {
             commentMapper.increaseLikeCount(commentId);
+            if (!userId.equals(comment.getUserId()))
+            {
+                notificationService.create(comment.getUserId(), "FEED_COMMENT_LIKE", "评论收获了一个赞", "你的评论收到了新的点赞",
+                        "COMMENT", commentId);
+            }
         }
     }
 
@@ -117,12 +131,14 @@ public class FeedCommentServiceImpl implements IFeedCommentService
         }
     }
 
-    private void requirePublicFeed(Long feedId)
+    private FeedRecord requirePublicFeed(Long feedId)
     {
-        if (feedMapper.selectPublicById(feedId) == null)
+        FeedRecord feed = feedMapper.selectPublicById(feedId);
+        if (feed == null)
         {
             throw new ServiceException("动态不存在或暂未公开");
         }
+        return feed;
     }
 
     private ContentComment requireNormalComment(Long feedId, Long commentId)

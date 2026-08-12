@@ -5,9 +5,10 @@ import com.ruoyi.domain.dto.FeedQuery;
 import com.ruoyi.domain.entity.Feed;
 import com.ruoyi.domain.vo.FeedRecord;
 import com.ruoyi.domain.vo.FeedTopicResponse;
-import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+
+import java.util.List;
 
 @Mapper
 public interface FeedMapper extends BaseMapper<Feed>

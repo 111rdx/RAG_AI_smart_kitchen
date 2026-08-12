@@ -1,7 +1,7 @@
 package com.ruoyi.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ruoyi.domian.entity.AiChatLog;
+import com.ruoyi.domain.entity.AiChatLog;
 import org.apache.ibatis.annotations.Mapper;
 
 @Mapper

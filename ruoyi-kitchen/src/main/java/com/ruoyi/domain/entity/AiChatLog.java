@@ -1,4 +1,4 @@
-package com.ruoyi.domian.entity;
+package com.ruoyi.domain.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;

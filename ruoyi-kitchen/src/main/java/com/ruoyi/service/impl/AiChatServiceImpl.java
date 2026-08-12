@@ -1,9 +1,8 @@
 package com.ruoyi.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.ruoyi.domian.entity.AiChatLog;
+import com.ruoyi.domain.entity.AiChatLog;
 import com.ruoyi.mapper.AiChatMapper;
-import com.ruoyi.mapper.AiMapper;
 import com.ruoyi.service.IAiChatService;
 import jakarta.annotation.Resource;
 import org.springframework.ai.chat.client.ChatClient;

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mapper.UserFollowMapper">
+    <insert id="insertIgnore">
+        INSERT IGNORE INTO ms_user_follow (follower_id, followed_id)
+        VALUES (#{followerId}, #{followedId})
+    </insert>
+
+    <delete id="delete">
+        DELETE FROM ms_user_follow WHERE follower_id = #{followerId} AND followed_id = #{followedId}
+    </delete>
+
+    <select id="selectFollowedIds" resultType="java.lang.Long">
+        SELECT followed_id FROM ms_user_follow
+        WHERE follower_id = #{followerId}
+          AND followed_id IN
+        <foreach collection="followedIds" item="followedId" open="(" separator="," close=")">
+            #{followedId}
+        </foreach>
+    </select>
+
+    <select id="countUserById" resultType="int">
+        SELECT COUNT(*) FROM sys_user WHERE user_id = #{userId} AND del_flag = '0'
+    </select>
+</mapper>

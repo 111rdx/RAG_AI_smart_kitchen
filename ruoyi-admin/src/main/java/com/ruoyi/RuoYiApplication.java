@@ -12,7 +12,7 @@ import org.springframework.context.annotation.ComponentScan;
  * @author ruoyi
  */
 @SpringBootApplication(exclude = { DataSourceAutoConfiguration.class })
-@ComponentScan({"com.ruoyi","com.mashang"})
+@ComponentScan({"com.ruoyi","com.mashang", "com.ruoyi.web.controller"})
 @MapperScan({"com.ruoyi.**.mapper", "com.mashang.mapper"})
 public class RuoYiApplication
 {

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mapper.ConversationMapper">
+    <select id="selectPrivateByPairKey" resultType="com.ruoyi.domain.entity.Conversation">
+        SELECT * FROM ms_conversation WHERE private_pair_key = #{pairKey} AND status = '0'
+    </select>
+
+    <select id="selectConversations" resultType="com.ruoyi.domain.vo.ConversationResponse">
+        SELECT c.conversation_id, c.conversation_type, c.owner_id, c.last_message_time,
+               CASE WHEN c.conversation_type = '1' THEN c.group_name ELSE peer.nick_name END AS name,
+               CASE WHEN c.conversation_type = '1' THEN c.group_avatar ELSE peer.avatar END AS avatar,
+               last_message.content AS last_message_preview, last_message.message_type AS last_message_type,
+               (SELECT COUNT(*) FROM ms_message unread_message
+                WHERE unread_message.conversation_id = c.conversation_id
+                  AND unread_message.message_id > COALESCE(cm.last_read_message_id, 0)
+                  AND unread_message.sender_id != #{userId} AND unread_message.status = '0') AS unread_count,
+               (SELECT COUNT(*) FROM ms_conversation_member group_member
+                WHERE group_member.conversation_id = c.conversation_id AND group_member.member_status = '0') AS member_count
+        FROM ms_conversation_member cm
+        INNER JOIN ms_conversation c ON c.conversation_id = cm.conversation_id AND c.status = '0'
+        LEFT JOIN ms_message last_message ON last_message.message_id = c.last_message_id
+        LEFT JOIN ms_conversation_member peer_member ON peer_member.conversation_id = c.conversation_id
+             AND peer_member.user_id != #{userId} AND peer_member.member_status = '0' AND c.conversation_type = '0'
+        LEFT JOIN sys_user peer ON peer.user_id = peer_member.user_id
+        WHERE cm.user_id = #{userId} AND cm.member_status = '0'
+        <if test="type != null and type != ''">AND c.conversation_type = #{type}</if>
+        <if test="keyword != null and keyword != ''">
+            AND (c.group_name LIKE CONCAT('%', #{keyword}, '%') OR peer.nick_name LIKE CONCAT('%', #{keyword}, '%')
+                 OR last_message.content LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY c.last_message_time DESC, c.conversation_id DESC
+    </select>
+
+    <select id="selectMembers" resultType="com.ruoyi.domain.vo.ConversationMemberResponse">
+        SELECT cm.user_id, u.nick_name, u.avatar, cm.member_role
+        FROM ms_conversation_member cm INNER JOIN sys_user u ON u.user_id = cm.user_id
+        WHERE cm.conversation_id = #{conversationId} AND cm.member_status = '0'
+        ORDER BY FIELD(cm.member_role, '0', '1', '2'), cm.joined_time
+    </select>
+
+    <select id="selectAdminGroups" resultType="com.ruoyi.domain.vo.ConversationResponse">
+        SELECT c.conversation_id, c.conversation_type, c.group_name AS name, c.group_avatar AS avatar, c.owner_id,
+               c.last_message_time, (SELECT COUNT(*) FROM ms_conversation_member cm
+               WHERE cm.conversation_id = c.conversation_id AND cm.member_status = '0') AS member_count
+        FROM ms_conversation c WHERE c.conversation_type = '1' AND c.status = '0'
+        <if test="keyword != null and keyword != ''">AND c.group_name LIKE CONCAT('%', #{keyword}, '%')</if>
+        ORDER BY c.create_time DESC
+    </select>
+
+    <select id="countUnreadMessages" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM ms_message m INNER JOIN ms_conversation_member cm
+          ON cm.conversation_id = m.conversation_id AND cm.user_id = #{userId} AND cm.member_status = '0'
+        WHERE m.message_id > COALESCE(cm.last_read_message_id, 0) AND m.sender_id != #{userId} AND m.status = '0'
+    </select>
+</mapper>

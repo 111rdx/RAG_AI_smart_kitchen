@@ -170,7 +170,7 @@
                 <version>${ruoyi.version}</version>
             </dependency>
 
-            <!-- 码上智厨-->
+            <!-- 码上智厨业务模块 -->
             <dependency>
                 <groupId>com.ruoyi</groupId>
                 <artifactId>ruoyi-kitchen</artifactId>

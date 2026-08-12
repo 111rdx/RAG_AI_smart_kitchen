@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mapper.GroupAnnouncementMapper">
+    <select id="selectAnnouncements" resultType="com.ruoyi.domain.vo.AnnouncementResponse">
+        SELECT a.announcement_id, a.author_id, u.nick_name AS author_name, a.title, a.content, a.pinned,
+               a.create_time, a.update_time, (SELECT COUNT(*) FROM ms_group_announcement_read r
+               WHERE r.announcement_id = a.announcement_id) AS read_count
+        FROM ms_group_announcement a INNER JOIN sys_user u ON u.user_id = a.author_id
+        WHERE a.conversation_id = #{conversationId} ORDER BY a.pinned DESC, a.create_time DESC
+    </select>
+    <insert id="insertReadIgnore">
+        INSERT IGNORE INTO ms_group_announcement_read (announcement_id, user_id) VALUES (#{announcementId}, #{userId})
+    </insert>
+</mapper>

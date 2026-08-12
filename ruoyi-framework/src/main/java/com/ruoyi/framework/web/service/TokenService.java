@@ -63,7 +63,14 @@ public class TokenService
     public LoginUser getLoginUser(HttpServletRequest request)
     {
         // 获取请求携带的令牌
-        String token = getToken(request);
+        return getLoginUser(getToken(request));
+    }
+
+    /**
+     * 根据 JWT 获取登录用户，供 WebSocket CONNECT 鉴权复用。
+     */
+    public LoginUser getLoginUser(String token)
+    {
         if (StringUtils.isNotEmpty(token))
         {
             try

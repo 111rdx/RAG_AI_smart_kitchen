@@ -24,6 +24,7 @@ import com.ruoyi.mapper.RecipeMapper;
 import com.ruoyi.mapper.ContentInteractionMapper;
 import com.ruoyi.service.IRecipeCategoryService;
 import com.ruoyi.service.IRecipeService;
+import com.ruoyi.service.INotificationService;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.HashSet;
@@ -43,6 +44,7 @@ public class RecipeServiceImpl implements IRecipeService
     private final ContentInteractionMapper interactionMapper;
     private final IRecipeCategoryService categoryService;
     private final ObjectMapper objectMapper;
+    private final INotificationService notificationService;
 
     @Override
     public List<RecipeResponse> listPublic(Long userId, RecipeQuery query)
@@ -292,6 +294,8 @@ public class RecipeServiceImpl implements IRecipeService
         recipe.setRejectReason(null);
         setPublishStatus(recipe, RecipePublishStatus.ON.getValue());
         recipeMapper.updateById(recipe);
+        notificationService.create(recipe.getAuthorId(), "RECIPE_AUDIT", "菜谱审核已通过",
+                "你的菜谱《" + recipe.getTitle() + "》已通过审核", "RECIPE", recipeId);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -310,6 +314,8 @@ public class RecipeServiceImpl implements IRecipeService
         recipe.setAuditTime(LocalDateTime.now());
         recipe.setRejectReason(reason.trim());
         recipeMapper.updateById(recipe);
+        notificationService.create(recipe.getAuthorId(), "RECIPE_AUDIT", "菜谱审核未通过",
+                "你的菜谱《" + recipe.getTitle() + "》未通过审核：" + reason.trim(), "RECIPE", recipeId);
     }
 
     @Transactional(rollbackFor = Exception.class)

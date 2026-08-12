@@ -22,6 +22,7 @@ import com.ruoyi.mapper.FeedMapper;
 import com.ruoyi.mapper.RecipeMapper;
 import com.ruoyi.mapper.UserFollowMapper;
 import com.ruoyi.service.IFeedService;
+import com.ruoyi.service.INotificationService;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -42,6 +43,14 @@ public class FeedServiceImpl implements IFeedService
     private final ContentInteractionMapper interactionMapper;
     private final UserFollowMapper userFollowMapper;
     private final ObjectMapper objectMapper;
+    private final INotificationService notificationService;
+
+    /** 保持既有单元测试和历史调用方的构造器兼容；运行时使用 Lombok 生成的完整构造器。 */
+    public FeedServiceImpl(FeedMapper feedMapper, RecipeMapper recipeMapper, ContentInteractionMapper interactionMapper,
+            UserFollowMapper userFollowMapper, ObjectMapper objectMapper)
+    {
+        this(feedMapper, recipeMapper, interactionMapper, userFollowMapper, objectMapper, null);
+    }
 
     @Override
     public List<FeedResponse> listPublic(Long userId, FeedQuery query)
@@ -230,6 +239,7 @@ public class FeedServiceImpl implements IFeedService
         feed.setRejectReason(null);
         feed.setPublishedTime(LocalDateTime.now());
         feedMapper.updateById(feed);
+        notifyAudit(feed.getAuthorId(), "动态审核已通过", "你的动态已通过审核", feedId);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -248,6 +258,7 @@ public class FeedServiceImpl implements IFeedService
         feed.setRejectReason(reason.trim());
         feed.setPublishedTime(null);
         feedMapper.updateById(feed);
+        notifyAudit(feed.getAuthorId(), "动态审核未通过", "你的动态未通过审核：" + reason.trim(), feedId);
     }
 
     private void applySaveRequest(Feed feed, FeedSaveRequest request)
@@ -259,6 +270,14 @@ public class FeedServiceImpl implements IFeedService
         feed.setTopicsJson(writeJson(normalize(request.getTopics())));
         feed.setLocation(normalizeText(request.getLocation()));
         feed.setVisibility(parseVisibility(request.getVisibility()));
+    }
+
+    private void notifyAudit(Long userId, String title, String content, Long feedId)
+    {
+        if (notificationService != null)
+        {
+            notificationService.create(userId, "FEED_AUDIT", title, content, "FEED", feedId);
+        }
     }
 
     private void validateRecipe(Long recipeId)

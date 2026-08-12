@@ -10,7 +10,8 @@ public enum MessageType implements CodeValue
     IMAGE("1"),
     RECIPE_CARD("2"),
     ANNOUNCEMENT("3"),
-    SYSTEM("4");
+    SYSTEM("4"),
+    FEED_CARD("5");
 
     private final String value;
 

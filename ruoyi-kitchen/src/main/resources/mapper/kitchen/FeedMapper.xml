@@ -140,4 +140,9 @@
         UPDATE ms_feed SET comment_count = GREATEST(comment_count - #{count}, 0)
         WHERE feed_id = #{feedId} AND del_flag = '0'
     </update>
+
+    <update id="clearRejectReason">
+        UPDATE ms_feed SET reject_reason = NULL
+        WHERE feed_id = #{feedId} AND del_flag = '0'
+    </update>
 </mapper>

@@ -38,4 +38,6 @@ public interface FeedMapper extends BaseMapper<Feed>
     int increaseCommentCount(Long feedId);
 
     int decreaseCommentCount(@Param("feedId") Long feedId, @Param("count") int count);
+
+    int clearRejectReason(Long feedId);
 }

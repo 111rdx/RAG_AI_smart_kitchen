@@ -20,7 +20,7 @@ import com.ruoyi.mapper.UserFollowMapper;
 import com.ruoyi.service.IFeedService;
 import com.ruoyi.service.INotificationService;
 import com.ruoyi.service.IUserPrivacyService;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,7 +28,6 @@ import java.time.LocalDateTime;
 import java.util.*;
 
 @Service
-@RequiredArgsConstructor
 public class FeedServiceImpl implements IFeedService
 {
     private final FeedMapper feedMapper;
@@ -39,11 +38,18 @@ public class FeedServiceImpl implements IFeedService
     private final INotificationService notificationService;
     private final IUserPrivacyService privacyService;
 
-    /** 保持既有单元测试和历史调用方的构造器兼容；运行时使用 Lombok 生成的完整构造器。 */
+    @Autowired
     public FeedServiceImpl(FeedMapper feedMapper, RecipeMapper recipeMapper, ContentInteractionMapper interactionMapper,
-            UserFollowMapper userFollowMapper, ObjectMapper objectMapper)
+            UserFollowMapper userFollowMapper, ObjectMapper objectMapper, INotificationService notificationService,
+            IUserPrivacyService privacyService)
     {
-        this(feedMapper, recipeMapper, interactionMapper, userFollowMapper, objectMapper, null, null);
+        this.feedMapper = feedMapper;
+        this.recipeMapper = recipeMapper;
+        this.interactionMapper = interactionMapper;
+        this.userFollowMapper = userFollowMapper;
+        this.objectMapper = objectMapper;
+        this.notificationService = notificationService;
+        this.privacyService = privacyService;
     }
 
     @Override
@@ -244,6 +250,7 @@ public class FeedServiceImpl implements IFeedService
         feed.setRejectReason(null);
         feed.setPublishedTime(LocalDateTime.now());
         feedMapper.updateById(feed);
+        feedMapper.clearRejectReason(feedId);
         notifyAudit(feed.getAuthorId(), "动态审核已通过", "你的动态已通过审核", feedId);
     }
 
@@ -264,6 +271,25 @@ public class FeedServiceImpl implements IFeedService
         feed.setPublishedTime(null);
         feedMapper.updateById(feed);
         notifyAudit(feed.getAuthorId(), "动态审核未通过", "你的动态未通过审核：" + reason.trim(), feedId);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public void restore(Long operatorId, Long feedId)
+    {
+        Feed feed = requireActive(feedId);
+        if (!FeedAuditStatus.REJECTED.matches(feed.getAuditStatus()))
+        {
+            throw new ServiceException("仅已驳回动态可以恢复");
+        }
+        feed.setAuditStatus(FeedAuditStatus.PENDING.getValue());
+        feed.setAuditBy(operatorId);
+        feed.setAuditTime(LocalDateTime.now());
+        feed.setRejectReason(null);
+        feed.setPublishedTime(null);
+        feedMapper.updateById(feed);
+        feedMapper.clearRejectReason(feedId);
+        notifyAudit(feed.getAuthorId(), "动态已恢复审核", "你的动态已恢复为待审核状态", feedId);
     }
 
     private void applySaveRequest(Feed feed, FeedSaveRequest request)

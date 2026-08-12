@@ -7,6 +7,7 @@ import com.ruoyi.common.core.page.TableDataInfo;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.domain.dto.FeedQuery;
 import com.ruoyi.domain.dto.FeedRejectRequest;
+import com.ruoyi.enums.community.FeedAuditStatus;
 import com.ruoyi.service.IFeedService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -43,6 +44,7 @@ public class FeedAdminController extends BaseController
     public TableDataInfo reviews(@Valid FeedQuery query)
     {
         startPage();
+        query.setAuditStatus(FeedAuditStatus.PENDING.getValue());
         return getDataTable(feedService.listAdmin(query));
     }
 
@@ -72,6 +74,16 @@ public class FeedAdminController extends BaseController
             @Valid @RequestBody FeedRejectRequest request)
     {
         feedService.reject(getUserId(), feedId, request.getReason());
+        return success();
+    }
+
+    @Operation(summary = "恢复已驳回动态", description = "恢复为待审核状态并清除原驳回原因。")
+    @PreAuthorize("@ss.hasPermi('kitchen:feed:restore')")
+    @PostMapping("/{feedId}/restore")
+    @Log(title = "动态审核恢复", businessType = BusinessType.UPDATE)
+    public AjaxResult restore(@Parameter(required = true) @PathVariable @Positive Long feedId)
+    {
+        feedService.restore(getUserId(), feedId);
         return success();
     }
 }

@@ -48,4 +48,6 @@ public interface IFeedService
     void approve(Long operatorId, Long feedId);
 
     void reject(Long operatorId, Long feedId, String reason);
+
+    void restore(Long operatorId, Long feedId);
 }

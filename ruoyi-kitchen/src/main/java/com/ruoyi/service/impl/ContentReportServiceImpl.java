@@ -17,6 +17,7 @@ import com.ruoyi.mapper.ContentReportMapper;
 import com.ruoyi.mapper.FeedMapper;
 import com.ruoyi.mapper.RecipeMapper;
 import com.ruoyi.mapper.UserFollowMapper;
+import com.ruoyi.mapping.ContentReportMapping;
 import com.ruoyi.service.IContentReportService;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -33,6 +34,7 @@ public class ContentReportServiceImpl implements IContentReportService
     private final RecipeMapper recipeMapper;
     private final ContentCommentMapper commentMapper;
     private final UserFollowMapper userFollowMapper;
+    private final ContentReportMapping contentReportMapping;
 
     @Transactional(rollbackFor = Exception.class)
     @Override
@@ -40,10 +42,9 @@ public class ContentReportServiceImpl implements IContentReportService
     {
         ReportTargetType targetType = parseTargetType(request.getTargetType());
         ensureTargetExists(targetType, request.getTargetId());
-        ContentReport report = new ContentReport();
+        ContentReport report = contentReportMapping.toEntity(request);
         report.setReporterId(reporterId);
         report.setTargetType(targetType.getValue());
-        report.setTargetId(request.getTargetId());
         report.setReason(request.getReason().trim());
         report.setDescription(trimToNull(request.getDescription()));
         report.setStatus(ReportStatus.PENDING.getValue());

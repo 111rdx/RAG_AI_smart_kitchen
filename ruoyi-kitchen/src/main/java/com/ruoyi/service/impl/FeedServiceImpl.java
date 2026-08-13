@@ -17,6 +17,7 @@ import com.ruoyi.mapper.ContentInteractionMapper;
 import com.ruoyi.mapper.FeedMapper;
 import com.ruoyi.mapper.RecipeMapper;
 import com.ruoyi.mapper.UserFollowMapper;
+import com.ruoyi.mapping.FeedMapping;
 import com.ruoyi.service.IFeedService;
 import com.ruoyi.service.INotificationService;
 import com.ruoyi.service.IUserPrivacyService;
@@ -35,12 +36,13 @@ public class FeedServiceImpl implements IFeedService
     private final ContentInteractionMapper interactionMapper;
     private final UserFollowMapper userFollowMapper;
     private final ObjectMapper objectMapper;
+    private final FeedMapping feedMapping;
     private final INotificationService notificationService;
     private final IUserPrivacyService privacyService;
 
     @Autowired
     public FeedServiceImpl(FeedMapper feedMapper, RecipeMapper recipeMapper, ContentInteractionMapper interactionMapper,
-            UserFollowMapper userFollowMapper, ObjectMapper objectMapper, INotificationService notificationService,
+            UserFollowMapper userFollowMapper, ObjectMapper objectMapper, FeedMapping feedMapping, INotificationService notificationService,
             IUserPrivacyService privacyService)
     {
         this.feedMapper = feedMapper;
@@ -48,6 +50,7 @@ public class FeedServiceImpl implements IFeedService
         this.interactionMapper = interactionMapper;
         this.userFollowMapper = userFollowMapper;
         this.objectMapper = objectMapper;
+        this.feedMapping = feedMapping;
         this.notificationService = notificationService;
         this.privacyService = privacyService;
     }
@@ -398,35 +401,15 @@ public class FeedServiceImpl implements IFeedService
 
     private FeedResponse toResponse(FeedRecord record, Set<Long> likedIds, Set<Long> favoriteIds, Set<Long> followedIds)
     {
-        FeedResponse response = new FeedResponse();
-        response.setFeedId(record.getFeedId());
-        response.setAuthorId(record.getAuthorId());
-        response.setAuthorName(record.getAuthorName());
-        response.setAuthorAvatar(record.getAuthorAvatar());
-        response.setContent(record.getContent());
+        FeedResponse response = feedMapping.toResponse(record);
         response.setMedia(readJson(record.getMediaJson()));
         response.setTopics(readJson(record.getTopicsJson()));
-        response.setLocation(record.getLocation());
-        response.setVisibility(record.getVisibility());
-        response.setAuditStatus(record.getAuditStatus());
-        response.setRejectReason(record.getRejectReason());
-        response.setLikeCount(record.getLikeCount());
-        response.setCommentCount(record.getCommentCount());
         response.setLiked(likedIds.contains(record.getFeedId()));
         response.setFavorited(favoriteIds.contains(record.getFeedId()));
         response.setFollowing(followedIds.contains(record.getAuthorId()));
-        response.setPublishedTime(record.getPublishedTime());
-        response.setCreateTime(record.getCreateTime());
-        response.setUpdateTime(record.getUpdateTime());
         if (record.getRecipeId() != null && record.getRecipeTitle() != null)
         {
-            FeedRecipeResponse recipe = new FeedRecipeResponse();
-            recipe.setRecipeId(record.getRecipeId());
-            recipe.setTitle(record.getRecipeTitle());
-            recipe.setCoverUrl(record.getRecipeCoverUrl());
-            recipe.setDifficulty(record.getRecipeDifficulty());
-            recipe.setCookMinutes(record.getRecipeCookMinutes());
-            response.setRecipe(recipe);
+            response.setRecipe(feedMapping.toRecipeResponse(record));
         }
         return response;
     }

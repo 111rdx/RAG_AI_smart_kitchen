@@ -6,6 +6,7 @@ import com.ruoyi.domain.vo.NotificationPreferenceResponse;
 import com.ruoyi.enums.notification.NotificationSwitch;
 import com.ruoyi.enums.notification.NotificationType;
 import com.ruoyi.mapper.NotificationPreferenceMapper;
+import com.ruoyi.mapping.NotificationPreferenceMapping;
 import com.ruoyi.service.INotificationPreferenceService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Service;
 public class NotificationPreferenceServiceImpl implements INotificationPreferenceService
 {
     private final NotificationPreferenceMapper preferenceMapper;
+    private final NotificationPreferenceMapping preferenceMapping;
 
     @Override
     public NotificationPreferenceResponse get(Long userId)
@@ -25,12 +27,8 @@ public class NotificationPreferenceServiceImpl implements INotificationPreferenc
     @Override
     public void update(Long userId, NotificationPreferenceRequest request)
     {
-        NotificationPreference preference = new NotificationPreference();
+        NotificationPreference preference = preferenceMapping.toEntity(request);
         preference.setUserId(userId);
-        preference.setPushEnabled(toValue(request.getPushEnabled()));
-        preference.setMessageEnabled(toValue(request.getMessageEnabled()));
-        preference.setLikeEnabled(toValue(request.getLikeEnabled()));
-        preference.setCommentEnabled(toValue(request.getCommentEnabled()));
         preferenceMapper.upsert(preference);
     }
 
@@ -70,17 +68,7 @@ public class NotificationPreferenceServiceImpl implements INotificationPreferenc
 
     private NotificationPreferenceResponse toResponse(NotificationPreference preference)
     {
-        NotificationPreferenceResponse response = new NotificationPreferenceResponse();
-        response.setPushEnabled(isEnabled(preference == null ? null : preference.getPushEnabled()));
-        response.setMessageEnabled(isEnabled(preference == null ? null : preference.getMessageEnabled()));
-        response.setLikeEnabled(isEnabled(preference == null ? null : preference.getLikeEnabled()));
-        response.setCommentEnabled(isEnabled(preference == null ? null : preference.getCommentEnabled()));
-        return response;
-    }
-
-    private String toValue(Boolean enabled)
-    {
-        return Boolean.TRUE.equals(enabled) ? NotificationSwitch.ENABLED.getValue() : NotificationSwitch.DISABLED.getValue();
+        return preferenceMapping.toResponse(preference == null ? new NotificationPreference() : preference);
     }
 
     private boolean isEnabled(String value)

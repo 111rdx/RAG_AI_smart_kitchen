@@ -18,6 +18,8 @@ public interface MsReportMapping {
 
     Page<MsReportVo> topage(Page<MsReport> page);
 
+    MsReportVo toVo(MsReport msReport);
+
     MsReportDetail toDetail(MsReport msReport);
 
 //    MsReport toCreate(MsReportCreate msReportCreate);

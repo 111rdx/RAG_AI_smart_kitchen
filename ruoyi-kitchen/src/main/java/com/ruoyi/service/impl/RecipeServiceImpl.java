@@ -23,6 +23,7 @@ import com.ruoyi.enums.recipe.RecipeDifficulty;
 import com.ruoyi.enums.recipe.RecipePublishStatus;
 import com.ruoyi.mapper.ContentInteractionMapper;
 import com.ruoyi.mapper.RecipeMapper;
+import com.ruoyi.mapping.RecipeMapping;
 import com.ruoyi.service.INotificationService;
 import com.ruoyi.service.IRecipeCategoryService;
 import com.ruoyi.service.IRecipeService;
@@ -45,6 +46,7 @@ public class RecipeServiceImpl implements IRecipeService
     private final ContentInteractionMapper interactionMapper;
     private final IRecipeCategoryService categoryService;
     private final ObjectMapper objectMapper;
+    private final RecipeMapping recipeMapping;
     private final INotificationService notificationService;
 
     @Override
@@ -71,13 +73,7 @@ public class RecipeServiceImpl implements IRecipeService
     public RecipeShareResponse getShareInfo(Long recipeId)
     {
         RecipeRecord recipe = requirePublic(recipeId);
-        RecipeShareResponse response = new RecipeShareResponse();
-        response.setRecipeId(recipe.getRecipeId());
-        response.setTitle(recipe.getTitle());
-        response.setSummary(recipe.getSummary());
-        response.setCoverUrl(recipe.getCoverUrl());
-        response.setSharePath("/recipes/" + recipe.getRecipeId());
-        return response;
+        return recipeMapping.toShareResponse(recipe);
     }
 
     @Override
@@ -392,12 +388,10 @@ public class RecipeServiceImpl implements IRecipeService
             categoryService.ensureEnabled(request.getCategoryId());
             recipe.setCategoryId(request.getCategoryId());
         }
+        recipeMapping.updateRecipe(request, recipe);
         if (request.getTitle() != null) recipe.setTitle(trimToNull(request.getTitle()));
         if (request.getCoverUrl() != null) recipe.setCoverUrl(trimToNull(request.getCoverUrl()));
         if (request.getSummary() != null) recipe.setSummary(trimToNull(request.getSummary()));
-        if (request.getDifficulty() != null) recipe.setDifficulty(request.getDifficulty());
-        if (request.getCookMinutes() != null) recipe.setCookMinutes(request.getCookMinutes());
-        if (request.getServings() != null) recipe.setServings(request.getServings());
         if (request.getIngredients() != null) recipe.setIngredientsJson(writeJson(request.getIngredients()));
         if (request.getSteps() != null) recipe.setStepsJson(writeJson(request.getSteps()));
         if (request.getTags() != null) recipe.setTagsJson(writeJson(request.getTags()));
@@ -455,35 +449,10 @@ public class RecipeServiceImpl implements IRecipeService
 
     private RecipeResponse toResponse(RecipeRecord record)
     {
-        RecipeResponse response = new RecipeResponse();
-        response.setRecipeId(record.getRecipeId());
-        response.setAuthorId(record.getAuthorId());
-        response.setAuthorName(record.getAuthorName());
-        response.setAuthorAvatar(record.getAuthorAvatar());
-        response.setCategoryId(record.getCategoryId());
-        response.setCategoryName(record.getCategoryName());
-        response.setTitle(record.getTitle());
-        response.setCoverUrl(record.getCoverUrl());
-        response.setSummary(record.getSummary());
-        response.setDifficulty(record.getDifficulty());
-        response.setCookMinutes(record.getCookMinutes());
-        response.setServings(record.getServings());
+        RecipeResponse response = recipeMapping.toResponse(record);
         response.setIngredients(readIngredients(record.getIngredientsJson()));
         response.setSteps(readSteps(record.getStepsJson()));
         response.setTags(readTags(record.getTagsJson()));
-        response.setTips(record.getTips());
-        response.setAuditStatus(record.getAuditStatus());
-        response.setPublishStatus(record.getPublishStatus());
-        response.setRejectReason(record.getRejectReason());
-        response.setLikeCount(record.getLikeCount());
-        response.setFavoriteCount(record.getFavoriteCount());
-        response.setCommentCount(record.getCommentCount());
-        response.setLiked(Boolean.FALSE);
-        response.setFavorited(Boolean.FALSE);
-        response.setViewCount(record.getViewCount());
-        response.setPublishedTime(record.getPublishedTime());
-        response.setCreateTime(record.getCreateTime());
-        response.setUpdateTime(record.getUpdateTime());
         return response;
     }
 

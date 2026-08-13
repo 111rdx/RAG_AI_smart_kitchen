@@ -16,6 +16,8 @@ public interface MsFeedbackMapping {
 
     Page<MsFeedbackVo> topage(Page<MsFeedback> page);
 
+    MsFeedbackVo toVo(MsFeedback msFeedback);
+
     MsFeedbackDetail toDetail(MsFeedback msFeedback);
 
     MsFeedback toCreate(MsFeedbackCreate msFeedbackCreate);

@@ -59,12 +59,6 @@
             <artifactId>ruoyi-system</artifactId>
         </dependency>
 
-        <!-- 码上智厨-->
-        <dependency>
-            <groupId>com.ruoyi</groupId>
-            <artifactId>ruoyi-kitchen</artifactId>
-        </dependency>
-
     </dependencies>
 
 </project>

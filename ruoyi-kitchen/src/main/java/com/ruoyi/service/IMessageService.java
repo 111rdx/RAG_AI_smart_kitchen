@@ -7,9 +7,11 @@ import com.ruoyi.domain.vo.AnnouncementResponse;
 import com.ruoyi.domain.vo.ConversationMemberResponse;
 import com.ruoyi.domain.vo.ConversationResponse;
 import com.ruoyi.domain.vo.MessageResponse;
+import org.springframework.stereotype.Component;
 
 import java.util.List;
 
+@Component
 public interface IMessageService
 {
     Long createPrivate(Long userId, Long recipientId);

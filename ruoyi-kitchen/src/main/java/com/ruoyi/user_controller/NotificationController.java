@@ -1,4 +1,4 @@
-package com.ruoyi.controller;
+package com.ruoyi.user_controller;
 
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;

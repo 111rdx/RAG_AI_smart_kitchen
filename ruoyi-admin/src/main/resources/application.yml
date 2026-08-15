@@ -99,10 +99,22 @@ springdoc:
     path: /swagger-ui.html
     tags-sorter: alpha
   group-configs:
-    - group: 'default'
-      display-name: '测试模块'
-      paths-to-match: '/**'
-      packages-to-scan: com.ruoyi.web.controller.tool,com.mashang.controller
+    # 管理端分组
+    - group: 'admin'
+      display-name: '管理端接口'
+      paths-to-match:
+        - '/system/**'
+        - '/monitor/**'
+        - '/tool/**'
+        - '/quartz/**'
+      packages-to-scan: com.ruoyi.web.controller,com.ruoyi.system.controller,com.ruoyi.quartz.controller,com.ruoyi.generator.controller,com.ruoyi.manage_controller,com.mashang.manage_controller
+
+    # 用户端分组
+    - group: 'app'
+      display-name: '用户端接口'
+      paths-to-match:
+        - '/**'
+      packages-to-scan: com.ruoyi.controller,com.ruoyi.user_controller,com.mashang.controller,com.mashang.user_controller
 
 # 防盗链配置
 referer:
@@ -129,4 +141,3 @@ knife4j:
     password: 123456
   setting:
     swagger-model-name: 实体类列表
-

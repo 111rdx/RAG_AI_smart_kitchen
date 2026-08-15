@@ -1,9 +1,10 @@
-package com.ruoyi.controller;
+package com.ruoyi.user_controller;
 
 import com.ruoyi.common.core.domain.entity.SysUser;
 import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.service.IAiChatService;
-import io.swagger.annotations.Api;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,12 +15,13 @@ import reactor.core.publisher.Flux;
 
 @RestController
 @RequestMapping("/aiChat")
-@Api(tags = "AI交流")
+@Tag(name = "AI交流")
 public class AiChatController {
 
     @Resource
     private IAiChatService aiChatService;
 
+    @Operation(summary = "AI流式对话")
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<String> chatStream(@RequestParam(value = "message", defaultValue = "你好") String message) {
         // RuoYi 自带的工具类，直接从 Token 中拿当前登录人 ID

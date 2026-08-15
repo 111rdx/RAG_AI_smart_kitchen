@@ -7,6 +7,7 @@ import com.ruoyi.service.IAiChatService;
 import jakarta.annotation.Resource;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 
 import java.util.Date;
@@ -25,6 +26,7 @@ public class AiChatServiceImpl extends ServiceImpl<AiChatMapper, AiChatLog> impl
     }
 
     @Override
+    @Transactional
     public Flux<String> chatStream(String message, Long currentUserId) {
         //创建一个 StringBuilder，用于收集所有流式片段，以便最后存库
         StringBuilder fullResponse = new StringBuilder();

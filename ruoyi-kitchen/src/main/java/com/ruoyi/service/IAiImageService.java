@@ -1,4 +1,7 @@
 package com.ruoyi.service;
 
-public interface IAiImageService {
+import com.baomidou.mybatisplus.extension.service.IService;
+import com.ruoyi.domain.entity.FoodRecognition;
+
+public interface IAiImageService extends IService<FoodRecognition> {
 }

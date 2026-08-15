@@ -1,5 +1,6 @@
 package com.ruoyi.user_controller;
 
+import com.ruoyi.common.annotation.Anonymous;
 import com.ruoyi.common.core.domain.entity.SysUser;
 import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.service.IAiChatService;
@@ -22,6 +23,7 @@ public class AiChatController {
     private IAiChatService aiChatService;
 
     @Operation(summary = "AI流式对话")
+    @Anonymous
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<String> chatStream(@RequestParam(value = "message", defaultValue = "你好") String message) {
         // RuoYi 自带的工具类，直接从 Token 中拿当前登录人 ID

@@ -8,6 +8,7 @@ import com.ruoyi.domain.vo.RecipeCategoryResponse;
 import com.ruoyi.enums.common.CodeValue;
 import com.ruoyi.enums.community.CategoryStatus;
 import com.ruoyi.mapper.RecipeCategoryMapper;
+import com.ruoyi.mapping.RecipeCategoryMapping;
 import com.ruoyi.service.IRecipeCategoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,6 +25,7 @@ public class RecipeCategoryServiceImpl implements IRecipeCategoryService
     private static final long ROOT_CATEGORY_ID = 0L;
 
     private final RecipeCategoryMapper categoryMapper;
+    private final RecipeCategoryMapping categoryMapping;
 
     @Override
     public List<RecipeCategoryResponse> listEnabled()
@@ -151,11 +153,6 @@ public class RecipeCategoryServiceImpl implements IRecipeCategoryService
         {
             category.setCategoryCode(request.getCategoryCode());
         }
-        category.setCategoryName(request.getCategoryName());
-        category.setIcon(request.getIcon());
-        category.setThemeColor(request.getThemeColor());
-        category.setDescription(request.getDescription());
-        category.setSortNo(request.getSortNo());
-        category.setStatus(request.getStatus());
+        categoryMapping.updateEntity(request, category);
     }
 }

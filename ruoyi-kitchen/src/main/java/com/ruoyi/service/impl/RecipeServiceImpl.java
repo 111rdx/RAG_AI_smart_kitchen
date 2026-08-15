@@ -14,6 +14,7 @@ import com.ruoyi.domain.vo.RecipeRecord;
 import com.ruoyi.domain.vo.RecipeResponse;
 import com.ruoyi.domain.vo.RecipeReviewSummaryResponse;
 import com.ruoyi.domain.vo.RecipeShareResponse;
+import com.ruoyi.domain.vo.RecommendationPage;
 import com.ruoyi.enums.common.CodeValue;
 import com.ruoyi.enums.community.ContentActionType;
 import com.ruoyi.enums.community.ContentTargetType;
@@ -21,9 +22,13 @@ import com.ruoyi.enums.recipe.RecipeAuditStatus;
 import com.ruoyi.enums.recipe.RecipeDeleteFlag;
 import com.ruoyi.enums.recipe.RecipeDifficulty;
 import com.ruoyi.enums.recipe.RecipePublishStatus;
+import com.ruoyi.enums.recommendation.BehaviorTargetType;
+import com.ruoyi.enums.recommendation.BehaviorType;
 import com.ruoyi.mapper.ContentInteractionMapper;
 import com.ruoyi.mapper.RecipeMapper;
+import com.ruoyi.mapping.RecipeMapping;
 import com.ruoyi.service.INotificationService;
+import com.ruoyi.service.IRecommendationService;
 import com.ruoyi.service.IRecipeCategoryService;
 import com.ruoyi.service.IRecipeService;
 import lombok.RequiredArgsConstructor;
@@ -45,12 +50,34 @@ public class RecipeServiceImpl implements IRecipeService
     private final ContentInteractionMapper interactionMapper;
     private final IRecipeCategoryService categoryService;
     private final ObjectMapper objectMapper;
+    private final RecipeMapping recipeMapping;
     private final INotificationService notificationService;
+    private final IRecommendationService recommendationService;
 
     @Override
     public List<RecipeResponse> listPublic(Long userId, RecipeQuery query)
     {
         return toResponses(recipeMapper.selectPublicList(query), userId);
+    }
+
+    @Override
+    public RecommendationPage<RecipeResponse> listRecommended(Long userId, RecipeQuery query, int pageNum, int pageSize)
+    {
+        RecommendationPage<Long> page = recommendationService.recommendRecipeIds(userId, query, pageNum, pageSize);
+        if (page.getRows().isEmpty())
+        {
+            return new RecommendationPage<>(Collections.emptyList(), page.getTotal());
+        }
+        List<RecipeResponse> responses = toResponses(recipeMapper.selectPublicList(query), userId);
+        java.util.Map<Long, RecipeResponse> responseById = new java.util.HashMap<>();
+        for (RecipeResponse response : responses) responseById.put(response.getRecipeId(), response);
+        List<RecipeResponse> ordered = new java.util.ArrayList<>();
+        for (Long recipeId : page.getRows())
+        {
+            RecipeResponse response = responseById.get(recipeId);
+            if (response != null) ordered.add(response);
+        }
+        return new RecommendationPage<>(ordered, page.getTotal());
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -64,6 +91,7 @@ public class RecipeServiceImpl implements IRecipeService
         }
         recipeMapper.increaseViewCount(recipeId);
         recipe.setViewCount(recipe.getViewCount() + 1);
+        recommendationService.recordContentAction(userId, BehaviorTargetType.RECIPE, recipeId, BehaviorType.VIEW);
         return toResponses(Collections.singletonList(recipe), userId).get(0);
     }
 
@@ -71,13 +99,7 @@ public class RecipeServiceImpl implements IRecipeService
     public RecipeShareResponse getShareInfo(Long recipeId)
     {
         RecipeRecord recipe = requirePublic(recipeId);
-        RecipeShareResponse response = new RecipeShareResponse();
-        response.setRecipeId(recipe.getRecipeId());
-        response.setTitle(recipe.getTitle());
-        response.setSummary(recipe.getSummary());
-        response.setCoverUrl(recipe.getCoverUrl());
-        response.setSharePath("/recipes/" + recipe.getRecipeId());
-        return response;
+        return recipeMapping.toShareResponse(recipe);
     }
 
     @Override
@@ -95,6 +117,7 @@ public class RecipeServiceImpl implements IRecipeService
                 ContentActionType.LIKE.getValue()) > 0)
         {
             recipeMapper.increaseLikeCount(recipeId);
+            recommendationService.recordContentAction(userId, BehaviorTargetType.RECIPE, recipeId, BehaviorType.LIKE);
             if (!userId.equals(recipe.getAuthorId()))
             {
                 notificationService.create(recipe.getAuthorId(), "RECIPE_LIKE", "菜谱收获了一个赞",
@@ -124,6 +147,7 @@ public class RecipeServiceImpl implements IRecipeService
                 ContentActionType.FAVORITE.getValue()) > 0)
         {
             recipeMapper.increaseFavoriteCount(recipeId);
+            recommendationService.recordContentAction(userId, BehaviorTargetType.RECIPE, recipeId, BehaviorType.FAVORITE);
         }
     }
 
@@ -392,12 +416,10 @@ public class RecipeServiceImpl implements IRecipeService
             categoryService.ensureEnabled(request.getCategoryId());
             recipe.setCategoryId(request.getCategoryId());
         }
+        recipeMapping.updateRecipe(request, recipe);
         if (request.getTitle() != null) recipe.setTitle(trimToNull(request.getTitle()));
         if (request.getCoverUrl() != null) recipe.setCoverUrl(trimToNull(request.getCoverUrl()));
         if (request.getSummary() != null) recipe.setSummary(trimToNull(request.getSummary()));
-        if (request.getDifficulty() != null) recipe.setDifficulty(request.getDifficulty());
-        if (request.getCookMinutes() != null) recipe.setCookMinutes(request.getCookMinutes());
-        if (request.getServings() != null) recipe.setServings(request.getServings());
         if (request.getIngredients() != null) recipe.setIngredientsJson(writeJson(request.getIngredients()));
         if (request.getSteps() != null) recipe.setStepsJson(writeJson(request.getSteps()));
         if (request.getTags() != null) recipe.setTagsJson(writeJson(request.getTags()));
@@ -455,35 +477,10 @@ public class RecipeServiceImpl implements IRecipeService
 
     private RecipeResponse toResponse(RecipeRecord record)
     {
-        RecipeResponse response = new RecipeResponse();
-        response.setRecipeId(record.getRecipeId());
-        response.setAuthorId(record.getAuthorId());
-        response.setAuthorName(record.getAuthorName());
-        response.setAuthorAvatar(record.getAuthorAvatar());
-        response.setCategoryId(record.getCategoryId());
-        response.setCategoryName(record.getCategoryName());
-        response.setTitle(record.getTitle());
-        response.setCoverUrl(record.getCoverUrl());
-        response.setSummary(record.getSummary());
-        response.setDifficulty(record.getDifficulty());
-        response.setCookMinutes(record.getCookMinutes());
-        response.setServings(record.getServings());
+        RecipeResponse response = recipeMapping.toResponse(record);
         response.setIngredients(readIngredients(record.getIngredientsJson()));
         response.setSteps(readSteps(record.getStepsJson()));
         response.setTags(readTags(record.getTagsJson()));
-        response.setTips(record.getTips());
-        response.setAuditStatus(record.getAuditStatus());
-        response.setPublishStatus(record.getPublishStatus());
-        response.setRejectReason(record.getRejectReason());
-        response.setLikeCount(record.getLikeCount());
-        response.setFavoriteCount(record.getFavoriteCount());
-        response.setCommentCount(record.getCommentCount());
-        response.setLiked(Boolean.FALSE);
-        response.setFavorited(Boolean.FALSE);
-        response.setViewCount(record.getViewCount());
-        response.setPublishedTime(record.getPublishedTime());
-        response.setCreateTime(record.getCreateTime());
-        response.setUpdateTime(record.getUpdateTime());
         return response;
     }
 

@@ -14,6 +14,7 @@ import com.ruoyi.domain.entity.GroupAnnouncement;
 import com.ruoyi.domain.vo.*;
 import com.ruoyi.enums.message.*;
 import com.ruoyi.mapper.*;
+import com.ruoyi.mapping.MessageMapping;
 import com.ruoyi.service.IMessageService;
 import com.ruoyi.service.INotificationService;
 import com.ruoyi.service.IUserPrivacyService;
@@ -42,6 +43,7 @@ public class MessageServiceImpl implements IMessageService
     private final SysUserMapper userMapper;
     private final INotificationService notificationService;
     private final IUserPrivacyService privacyService;
+    private final MessageMapping messageMapping;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -70,7 +72,7 @@ public class MessageServiceImpl implements IMessageService
         Set<Long> memberIds = uniqueMembers(request.getMemberIds(), userId);
         memberIds.forEach(this::requireEnabledUser);
         validateGroupMembers(userId, memberIds);
-        Conversation group = new Conversation();
+        Conversation group = messageMapping.toGroup(request);
         group.setConversationType(ConversationType.GROUP.getValue());
         group.setGroupName(request.getName().trim());
         group.setGroupAvatar(trimToNull(request.getAvatar()));
@@ -118,13 +120,10 @@ public class MessageServiceImpl implements IMessageService
             return messageMapper.selectResponseById(duplicate.getMessageId());
         }
         validateMessage(conversation, userId, request);
-        ChatMessage message = new ChatMessage();
+        ChatMessage message = messageMapping.toMessage(request);
         message.setConversationId(conversationId);
         message.setSenderId(userId);
-        message.setClientMessageId(request.getClientMessageId());
-        message.setMessageType(request.getMessageType());
         message.setContent(trimToNull(request.getContent()));
-        message.setTargetId(request.getTargetId());
         message.setStatus(MessageStatus.NORMAL.getValue());
         messageMapper.insert(message);
         conversation.setLastMessageId(message.getMessageId());
@@ -246,12 +245,12 @@ public class MessageServiceImpl implements IMessageService
     public Long createAnnouncement(Long userId, Long conversationId, AnnouncementRequest request)
     {
         requireGroupOperator(conversationId, userId);
-        GroupAnnouncement announcement = new GroupAnnouncement();
+        GroupAnnouncement announcement = messageMapping.toAnnouncement(request);
         announcement.setConversationId(conversationId);
         announcement.setAuthorId(userId);
+        messageMapping.updateAnnouncement(request, announcement);
         announcement.setTitle(request.getTitle().trim());
         announcement.setContent(request.getContent().trim());
-        announcement.setPinned(request.getPinned());
         announcementMapper.insert(announcement);
         for (ConversationMemberResponse member : conversationMapper.selectMembers(conversationId))
         {
@@ -301,11 +300,7 @@ public class MessageServiceImpl implements IMessageService
     public AdminGroupDetailResponse getAdminGroup(Long conversationId)
     {
         Conversation group = requireGroup(conversationId);
-        AdminGroupDetailResponse response = new AdminGroupDetailResponse();
-        response.setConversationId(group.getConversationId());
-        response.setName(group.getGroupName());
-        response.setAvatar(group.getGroupAvatar());
-        response.setOwnerId(group.getOwnerId());
+        AdminGroupDetailResponse response = messageMapping.toAdminGroupDetail(group);
         response.setMemberCount(memberMapper.countActiveMembers(conversationId));
         response.setMembers(conversationMapper.selectMembers(conversationId));
         response.setAnnouncements(announcementMapper.selectAnnouncements(conversationId));

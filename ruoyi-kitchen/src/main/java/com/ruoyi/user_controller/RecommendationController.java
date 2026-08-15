@@ -1,0 +1,50 @@
+package com.ruoyi.controller;
+
+import com.ruoyi.common.core.controller.BaseController;
+import com.ruoyi.common.core.domain.AjaxResult;
+import com.ruoyi.common.core.page.TableDataInfo;
+import com.ruoyi.common.core.page.TableSupport;
+import com.ruoyi.domain.dto.RecommendationBehaviorBatchRequest;
+import com.ruoyi.domain.dto.RecipeQuery;
+import com.ruoyi.domain.vo.RecommendationPage;
+import com.ruoyi.domain.vo.RecipeResponse;
+import com.ruoyi.service.IRecommendationService;
+import com.ruoyi.service.IRecipeService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** 用户端推荐和行为采集接口。 */
+@Tag(name = "用户端个性化推荐")
+@RestController
+@RequestMapping("/kitchen/recommendations")
+@RequiredArgsConstructor
+public class RecommendationController extends BaseController
+{
+    private final IRecommendationService recommendationService;
+    private final IRecipeService recipeService;
+
+    @Operation(summary = "上报推荐行为", description = "用户身份由登录态确定，单次最多上报50条。")
+    @PostMapping("/behaviors")
+    public AjaxResult recordBehaviors(@Valid @RequestBody RecommendationBehaviorBatchRequest request)
+    {
+        recommendationService.recordBehaviors(getUserId(), request);
+        return success();
+    }
+
+    @Operation(summary = "查询首页推荐菜谱")
+    @GetMapping("/recipes")
+    public TableDataInfo recipes(@Valid RecipeQuery query)
+    {
+        int pageNum = TableSupport.getPageDomain().getPageNum();
+        int pageSize = TableSupport.getPageDomain().getPageSize();
+        RecommendationPage<RecipeResponse> page = recipeService.listRecommended(getUserId(), query, pageNum, pageSize);
+        return getDataTable(page.getRows(), page.getTotal());
+    }
+}

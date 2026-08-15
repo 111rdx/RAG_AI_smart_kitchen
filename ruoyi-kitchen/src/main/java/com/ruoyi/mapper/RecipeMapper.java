@@ -9,6 +9,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
+import java.util.Collection;
 
 @Mapper
 public interface RecipeMapper extends BaseMapper<Recipe>
@@ -16,6 +17,8 @@ public interface RecipeMapper extends BaseMapper<Recipe>
     List<RecipeRecord> selectPublicList(@Param("query") RecipeQuery query);
 
     RecipeRecord selectPublicById(Long recipeId);
+
+    List<RecipeRecord> selectPublicByIds(@Param("recipeIds") Collection<Long> recipeIds);
 
     List<RecipeRecord> selectFavoritePublicList(@Param("userId") Long userId, @Param("query") RecipeQuery query);
 

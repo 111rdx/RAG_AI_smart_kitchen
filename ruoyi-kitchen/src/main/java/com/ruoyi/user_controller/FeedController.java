@@ -9,6 +9,8 @@ import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.domain.dto.FeedCommentRequest;
 import com.ruoyi.domain.dto.FeedQuery;
 import com.ruoyi.domain.dto.FeedSaveRequest;
+import com.ruoyi.domain.vo.RecommendationPage;
+import com.ruoyi.domain.vo.FeedResponse;
 import com.ruoyi.service.IFeedCommentService;
 import com.ruoyi.service.IFeedService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -33,17 +35,20 @@ public class FeedController extends BaseController
     private final IFeedService feedService;
     private final IFeedCommentService feedCommentService;
 
-    @Operation(summary = "查询社区动态", description = "type 为 recommend 或 following；推荐按审核通过时间倒序返回。")
+    @Operation(summary = "查询社区动态", description = "type 为 recommend 或 following；recommend 使用个性化排序，following 按发布时间倒序返回。")
     @GetMapping
     public TableDataInfo list(@RequestParam(defaultValue = "recommend") String type, @Valid FeedQuery query)
     {
-        startPage();
         if ("recommend".equals(type))
         {
-            return getDataTable(feedService.listPublic(getUserId(), query));
+            com.ruoyi.common.core.page.PageDomain pageDomain = com.ruoyi.common.core.page.TableSupport.getPageDomain();
+            RecommendationPage<FeedResponse> page = feedService.listRecommended(getUserId(), query,
+                    pageDomain.getPageNum(), pageDomain.getPageSize());
+            return getDataTable(page.getRows(), page.getTotal());
         }
         if ("following".equals(type))
         {
+            startPage();
             return getDataTable(feedService.listFollowing(getUserId(), query));
         }
         throw new ServiceException("动态流类型不合法");

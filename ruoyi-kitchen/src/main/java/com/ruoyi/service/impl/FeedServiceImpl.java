@@ -7,18 +7,22 @@ import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.domain.dto.FeedQuery;
 import com.ruoyi.domain.dto.FeedSaveRequest;
 import com.ruoyi.domain.entity.Feed;
-import com.ruoyi.domain.vo.FeedRecipeResponse;
 import com.ruoyi.domain.vo.FeedRecord;
 import com.ruoyi.domain.vo.FeedResponse;
 import com.ruoyi.domain.vo.FeedTopicResponse;
+import com.ruoyi.domain.vo.RecommendationPage;
 import com.ruoyi.enums.common.CodeValue;
 import com.ruoyi.enums.community.*;
+import com.ruoyi.enums.recommendation.BehaviorTargetType;
+import com.ruoyi.enums.recommendation.BehaviorType;
 import com.ruoyi.mapper.ContentInteractionMapper;
 import com.ruoyi.mapper.FeedMapper;
 import com.ruoyi.mapper.RecipeMapper;
 import com.ruoyi.mapper.UserFollowMapper;
+import com.ruoyi.mapping.FeedMapping;
 import com.ruoyi.service.IFeedService;
 import com.ruoyi.service.INotificationService;
+import com.ruoyi.service.IRecommendationService;
 import com.ruoyi.service.IUserPrivacyService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -35,27 +39,51 @@ public class FeedServiceImpl implements IFeedService
     private final ContentInteractionMapper interactionMapper;
     private final UserFollowMapper userFollowMapper;
     private final ObjectMapper objectMapper;
+    private final FeedMapping feedMapping;
     private final INotificationService notificationService;
     private final IUserPrivacyService privacyService;
+    private final IRecommendationService recommendationService;
 
     @Autowired
     public FeedServiceImpl(FeedMapper feedMapper, RecipeMapper recipeMapper, ContentInteractionMapper interactionMapper,
-            UserFollowMapper userFollowMapper, ObjectMapper objectMapper, INotificationService notificationService,
-            IUserPrivacyService privacyService)
+            UserFollowMapper userFollowMapper, ObjectMapper objectMapper, FeedMapping feedMapping, INotificationService notificationService,
+            IUserPrivacyService privacyService, IRecommendationService recommendationService)
     {
         this.feedMapper = feedMapper;
         this.recipeMapper = recipeMapper;
         this.interactionMapper = interactionMapper;
         this.userFollowMapper = userFollowMapper;
         this.objectMapper = objectMapper;
+        this.feedMapping = feedMapping;
         this.notificationService = notificationService;
         this.privacyService = privacyService;
+        this.recommendationService = recommendationService;
     }
 
     @Override
     public List<FeedResponse> listPublic(Long userId, FeedQuery query)
     {
         return toResponses(feedMapper.selectPublicList(query), userId);
+    }
+
+    @Override
+    public RecommendationPage<FeedResponse> listRecommended(Long userId, FeedQuery query, int pageNum, int pageSize)
+    {
+        RecommendationPage<Long> page = recommendationService.recommendFeedIds(userId, query, pageNum, pageSize);
+        if (page.getRows().isEmpty())
+        {
+            return new RecommendationPage<>(Collections.emptyList(), page.getTotal());
+        }
+        List<FeedResponse> responses = toResponses(feedMapper.selectPublicList(query), userId);
+        Map<Long, FeedResponse> responseById = new HashMap<>();
+        for (FeedResponse response : responses) responseById.put(response.getFeedId(), response);
+        List<FeedResponse> ordered = new ArrayList<>();
+        for (Long feedId : page.getRows())
+        {
+            FeedResponse response = responseById.get(feedId);
+            if (response != null) ordered.add(response);
+        }
+        return new RecommendationPage<>(ordered, page.getTotal());
     }
 
     @Override
@@ -78,6 +106,7 @@ public class FeedServiceImpl implements IFeedService
         {
             throw new ServiceException("动态不存在或暂未公开");
         }
+        recommendationService.recordContentAction(userId, BehaviorTargetType.FEED, feedId, BehaviorType.VIEW);
         return toResponses(Collections.singletonList(feed), userId).get(0);
     }
 
@@ -156,6 +185,7 @@ public class FeedServiceImpl implements IFeedService
                 ContentActionType.LIKE.getValue()) > 0)
         {
             feedMapper.increaseLikeCount(feedId);
+            recommendationService.recordContentAction(userId, BehaviorTargetType.FEED, feedId, BehaviorType.LIKE);
             if (!userId.equals(feed.getAuthorId()))
             {
                 notify(feed.getAuthorId(), "FEED_LIKE", "动态收获了一个赞", "你的动态收到了新的点赞", "FEED", feedId);
@@ -180,7 +210,10 @@ public class FeedServiceImpl implements IFeedService
     public void favorite(Long userId, Long feedId)
     {
         requirePublic(feedId);
-        interactionMapper.insertIgnore(userId, ContentTargetType.FEED.getValue(), feedId, ContentActionType.FAVORITE.getValue());
+        if (interactionMapper.insertIgnore(userId, ContentTargetType.FEED.getValue(), feedId, ContentActionType.FAVORITE.getValue()) > 0)
+        {
+            recommendationService.recordContentAction(userId, BehaviorTargetType.FEED, feedId, BehaviorType.FAVORITE);
+        }
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -398,35 +431,15 @@ public class FeedServiceImpl implements IFeedService
 
     private FeedResponse toResponse(FeedRecord record, Set<Long> likedIds, Set<Long> favoriteIds, Set<Long> followedIds)
     {
-        FeedResponse response = new FeedResponse();
-        response.setFeedId(record.getFeedId());
-        response.setAuthorId(record.getAuthorId());
-        response.setAuthorName(record.getAuthorName());
-        response.setAuthorAvatar(record.getAuthorAvatar());
-        response.setContent(record.getContent());
+        FeedResponse response = feedMapping.toResponse(record);
         response.setMedia(readJson(record.getMediaJson()));
         response.setTopics(readJson(record.getTopicsJson()));
-        response.setLocation(record.getLocation());
-        response.setVisibility(record.getVisibility());
-        response.setAuditStatus(record.getAuditStatus());
-        response.setRejectReason(record.getRejectReason());
-        response.setLikeCount(record.getLikeCount());
-        response.setCommentCount(record.getCommentCount());
         response.setLiked(likedIds.contains(record.getFeedId()));
         response.setFavorited(favoriteIds.contains(record.getFeedId()));
         response.setFollowing(followedIds.contains(record.getAuthorId()));
-        response.setPublishedTime(record.getPublishedTime());
-        response.setCreateTime(record.getCreateTime());
-        response.setUpdateTime(record.getUpdateTime());
         if (record.getRecipeId() != null && record.getRecipeTitle() != null)
         {
-            FeedRecipeResponse recipe = new FeedRecipeResponse();
-            recipe.setRecipeId(record.getRecipeId());
-            recipe.setTitle(record.getRecipeTitle());
-            recipe.setCoverUrl(record.getRecipeCoverUrl());
-            recipe.setDifficulty(record.getRecipeDifficulty());
-            recipe.setCookMinutes(record.getRecipeCookMinutes());
-            response.setRecipe(recipe);
+            response.setRecipe(feedMapping.toRecipeResponse(record));
         }
         return response;
     }

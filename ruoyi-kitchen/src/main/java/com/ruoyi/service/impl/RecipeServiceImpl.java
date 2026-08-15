@@ -14,6 +14,7 @@ import com.ruoyi.domain.vo.RecipeRecord;
 import com.ruoyi.domain.vo.RecipeResponse;
 import com.ruoyi.domain.vo.RecipeReviewSummaryResponse;
 import com.ruoyi.domain.vo.RecipeShareResponse;
+import com.ruoyi.domain.vo.RecommendationPage;
 import com.ruoyi.enums.common.CodeValue;
 import com.ruoyi.enums.community.ContentActionType;
 import com.ruoyi.enums.community.ContentTargetType;
@@ -21,10 +22,13 @@ import com.ruoyi.enums.recipe.RecipeAuditStatus;
 import com.ruoyi.enums.recipe.RecipeDeleteFlag;
 import com.ruoyi.enums.recipe.RecipeDifficulty;
 import com.ruoyi.enums.recipe.RecipePublishStatus;
+import com.ruoyi.enums.recommendation.BehaviorTargetType;
+import com.ruoyi.enums.recommendation.BehaviorType;
 import com.ruoyi.mapper.ContentInteractionMapper;
 import com.ruoyi.mapper.RecipeMapper;
 import com.ruoyi.mapping.RecipeMapping;
 import com.ruoyi.service.INotificationService;
+import com.ruoyi.service.IRecommendationService;
 import com.ruoyi.service.IRecipeCategoryService;
 import com.ruoyi.service.IRecipeService;
 import lombok.RequiredArgsConstructor;
@@ -48,11 +52,32 @@ public class RecipeServiceImpl implements IRecipeService
     private final ObjectMapper objectMapper;
     private final RecipeMapping recipeMapping;
     private final INotificationService notificationService;
+    private final IRecommendationService recommendationService;
 
     @Override
     public List<RecipeResponse> listPublic(Long userId, RecipeQuery query)
     {
         return toResponses(recipeMapper.selectPublicList(query), userId);
+    }
+
+    @Override
+    public RecommendationPage<RecipeResponse> listRecommended(Long userId, RecipeQuery query, int pageNum, int pageSize)
+    {
+        RecommendationPage<Long> page = recommendationService.recommendRecipeIds(userId, query, pageNum, pageSize);
+        if (page.getRows().isEmpty())
+        {
+            return new RecommendationPage<>(Collections.emptyList(), page.getTotal());
+        }
+        List<RecipeResponse> responses = toResponses(recipeMapper.selectPublicList(query), userId);
+        java.util.Map<Long, RecipeResponse> responseById = new java.util.HashMap<>();
+        for (RecipeResponse response : responses) responseById.put(response.getRecipeId(), response);
+        List<RecipeResponse> ordered = new java.util.ArrayList<>();
+        for (Long recipeId : page.getRows())
+        {
+            RecipeResponse response = responseById.get(recipeId);
+            if (response != null) ordered.add(response);
+        }
+        return new RecommendationPage<>(ordered, page.getTotal());
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -66,6 +91,7 @@ public class RecipeServiceImpl implements IRecipeService
         }
         recipeMapper.increaseViewCount(recipeId);
         recipe.setViewCount(recipe.getViewCount() + 1);
+        recommendationService.recordContentAction(userId, BehaviorTargetType.RECIPE, recipeId, BehaviorType.VIEW);
         return toResponses(Collections.singletonList(recipe), userId).get(0);
     }
 
@@ -91,6 +117,7 @@ public class RecipeServiceImpl implements IRecipeService
                 ContentActionType.LIKE.getValue()) > 0)
         {
             recipeMapper.increaseLikeCount(recipeId);
+            recommendationService.recordContentAction(userId, BehaviorTargetType.RECIPE, recipeId, BehaviorType.LIKE);
             if (!userId.equals(recipe.getAuthorId()))
             {
                 notificationService.create(recipe.getAuthorId(), "RECIPE_LIKE", "菜谱收获了一个赞",
@@ -120,6 +147,7 @@ public class RecipeServiceImpl implements IRecipeService
                 ContentActionType.FAVORITE.getValue()) > 0)
         {
             recipeMapper.increaseFavoriteCount(recipeId);
+            recommendationService.recordContentAction(userId, BehaviorTargetType.RECIPE, recipeId, BehaviorType.FAVORITE);
         }
     }
 

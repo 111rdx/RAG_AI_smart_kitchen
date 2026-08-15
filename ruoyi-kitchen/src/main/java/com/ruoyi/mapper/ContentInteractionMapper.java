@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Set;
 
 @Mapper
@@ -19,4 +20,6 @@ public interface ContentInteractionMapper extends BaseMapper<ContentInteraction>
 
     Set<Long> selectTargetIds(@Param("userId") Long userId, @Param("targetType") String targetType,
             @Param("actionType") String actionType, @Param("targetIds") Collection<Long> targetIds);
+
+    List<ContentInteraction> selectByUser(@Param("userId") Long userId);
 }

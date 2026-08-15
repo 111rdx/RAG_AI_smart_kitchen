@@ -4,12 +4,15 @@ import com.ruoyi.domain.dto.FeedQuery;
 import com.ruoyi.domain.dto.FeedSaveRequest;
 import com.ruoyi.domain.vo.FeedResponse;
 import com.ruoyi.domain.vo.FeedTopicResponse;
+import com.ruoyi.domain.vo.RecommendationPage;
 
 import java.util.List;
 
 public interface IFeedService
 {
     List<FeedResponse> listPublic(Long userId, FeedQuery query);
+
+    RecommendationPage<FeedResponse> listRecommended(Long userId, FeedQuery query, int pageNum, int pageSize);
 
     List<FeedResponse> listFollowing(Long userId, FeedQuery query);
 

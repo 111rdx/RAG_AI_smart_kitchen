@@ -23,4 +23,11 @@
             </foreach>
         </if>
     </select>
+
+    <select id="selectByUser" resultType="com.ruoyi.domain.entity.ContentInteraction">
+        SELECT interaction_id, user_id, target_type, target_id, action_type, create_time
+        FROM ms_content_interaction
+        WHERE user_id = #{userId} AND target_type IN ('0', '1')
+        ORDER BY create_time DESC, interaction_id DESC
+    </select>
 </mapper>

@@ -75,6 +75,17 @@
           AND c.status = '0'
     </select>
 
+    <select id="selectPublicByIds" resultMap="RecipeRecordMap">
+        SELECT <include refid="recipeColumns"/> FROM ms_recipe r
+        INNER JOIN ms_recipe_category c ON c.category_id = r.category_id
+        INNER JOIN sys_user u ON u.user_id = r.author_id
+        WHERE r.del_flag = '0' AND r.audit_status = '2' AND r.publish_status = '1' AND c.status = '0'
+        <if test="recipeIds != null and !recipeIds.isEmpty()">
+            AND r.recipe_id IN
+            <foreach collection="recipeIds" item="recipeId" open="(" separator="," close=")">#{recipeId}</foreach>
+        </if>
+    </select>
+
     <select id="selectFavoritePublicList" resultMap="RecipeRecordMap">
         SELECT <include refid="recipeColumns"/> FROM ms_content_interaction i
         INNER JOIN ms_recipe r ON r.recipe_id = i.target_id

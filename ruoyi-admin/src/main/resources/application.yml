@@ -89,6 +89,23 @@ pagehelper:
   supportMethodsArguments: true
   params: count=countSql
 
+# 个性化推荐配置。权重会按行为发生时间指数衰减。
+recommendation:
+  retention-days: 90
+  behavior-decay-days: 30
+  freshness-decay-days: 14
+  max-page-size: 50
+  max-consecutive-same-feature: 2
+  exposure-weight: 0.2
+  click-weight: 1
+  view-weight: 2
+  search-weight: 3
+  like-weight: 4
+  favorite-weight: 6
+  personalization-ratio: 0.60
+  popularity-ratio: 0.25
+  freshness-ratio: 0.15
+
 # Springdoc配置
 springdoc:
   default-flat-param-object: true

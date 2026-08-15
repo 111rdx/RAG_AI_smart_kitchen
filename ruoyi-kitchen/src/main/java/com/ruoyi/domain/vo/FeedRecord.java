@@ -15,6 +15,7 @@ public class FeedRecord
     private String authorName;
     private String authorAvatar;
     private Long recipeId;
+    private Long recipeCategoryId;
     private String recipeTitle;
     private String recipeCoverUrl;
     private String recipeDifficulty;

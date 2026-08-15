@@ -9,6 +9,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
+import java.util.Collection;
 
 @Mapper
 public interface FeedMapper extends BaseMapper<Feed>
@@ -20,6 +21,8 @@ public interface FeedMapper extends BaseMapper<Feed>
     List<FeedRecord> selectFavoritePublicList(@Param("userId") Long userId, @Param("query") FeedQuery query);
 
     FeedRecord selectPublicById(Long feedId);
+
+    List<FeedRecord> selectPublicByIds(@Param("feedIds") Collection<Long> feedIds);
 
     List<FeedRecord> selectOwnerList(@Param("authorId") Long authorId, @Param("query") FeedQuery query);
 

@@ -33,6 +33,24 @@ public class FoodRecognition {
     @ApiModelProperty("识别结果 - 热量（千卡）")
     private Integer calories;
 
+    @ApiModelProperty("蛋白质（克）")
+    private Double protein;
+
+    @ApiModelProperty("脂肪（克）")
+    private Double fat;
+
+    @ApiModelProperty("碳水化合物（克）")
+    private Double carbs;
+
+    @ApiModelProperty("膳食纤维（克）")
+    private Double fiber;
+
+    @ApiModelProperty("识别置信度（0-100）")
+    private Double confidence;
+
+    @ApiModelProperty("健康提示")
+    private String healthTip;
+
     @ApiModelProperty("识别结果 - 完整JSON")
     private String resultJson;
 

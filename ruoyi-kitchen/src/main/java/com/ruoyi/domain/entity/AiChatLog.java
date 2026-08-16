@@ -27,6 +27,18 @@ public class AiChatLog {
     @ApiModelProperty("AI完整回答(存库)")
     private String aiResponse;
 
+    @ApiModelProperty("模型类型：chat-聊天模型 vision-识图模型")
+    private String modelType;
+
+    @ApiModelProperty("使用的模型名称")
+    private String modelName;
+
+    @ApiModelProperty("Token消耗")
+    private Integer tokenConsumed;
+
+    @ApiModelProperty("标记状态：0-正常 1-警告 2-违规")
+    private Integer markStatus;
+
     @ApiModelProperty("创建时间")
     private Date createTime;
 }

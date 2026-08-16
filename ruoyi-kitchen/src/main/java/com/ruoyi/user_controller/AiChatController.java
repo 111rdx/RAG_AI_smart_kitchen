@@ -1,17 +1,16 @@
 package com.ruoyi.user_controller;
 
 import com.ruoyi.common.annotation.Anonymous;
+import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.core.domain.entity.SysUser;
 import com.ruoyi.common.utils.SecurityUtils;
+import com.ruoyi.domain.entity.AiChatLog;
 import com.ruoyi.service.IAiChatService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import org.springframework.http.MediaType;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 
 @RestController
@@ -26,18 +25,41 @@ public class AiChatController {
     @Anonymous
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<String> chatStream(@RequestParam(value = "message", defaultValue = "你好") String message) {
-        // RuoYi 自带的工具类，直接从 Token 中拿当前登录人 ID
         Long userId = null;
         try {
             SysUser user = SecurityUtils.getLoginUser().getUser();
             userId = user.getUserId();
         } catch (Exception e) {
-            // 如果没登录，给个默认 -1 或者直接抛异常
             userId = -1L;
         }
-
-        // 调用 Service 层
         return aiChatService.chatStream(message, userId);
     }
 
+    @Operation(summary = "对话日志列表")
+    @GetMapping("/logs")
+    public AjaxResult logs(@RequestParam(defaultValue = "1") Integer pageNum,
+                           @RequestParam(defaultValue = "10") Integer pageSize,
+                           @RequestParam(required = false) String keyword,
+                           @RequestParam(required = false) Integer markStatus) {
+        return AjaxResult.success(aiChatService.getLogList(pageNum, pageSize, keyword, markStatus));
+    }
+
+    @Operation(summary = "对话日志详情")
+    @GetMapping("/logs/{logId}")
+    public AjaxResult logDetail(@PathVariable Long logId) {
+        AiChatLog log = aiChatService.getLogDetail(logId);
+        return log != null ? AjaxResult.success(log) : AjaxResult.error("记录不存在");
+    }
+
+    @Operation(summary = "标记对话")
+    @PutMapping("/logs/{logId}/mark")
+    public AjaxResult markLog(@PathVariable Long logId, @RequestParam Integer markStatus) {
+        return aiChatService.markLog(logId, markStatus) ? AjaxResult.success() : AjaxResult.error("标记失败");
+    }
+
+    @Operation(summary = "对话统计")
+    @GetMapping("/logs/statistics")
+    public AjaxResult statistics() {
+        return AjaxResult.success(aiChatService.getStatistics());
+    }
 }

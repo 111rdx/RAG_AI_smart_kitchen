@@ -53,7 +53,7 @@ public class AiImageController {
         try {
             Long userId = SecurityUtils.getUserId();
 
-            // 1. 保存图片到磁盘
+            // 保存图片到磁盘
             String imageUrl = null;
             try {
                 imageUrl = FileUploadUtils.upload(RuoYiConfig.getProfile() + "/aiImage", file, MimeTypeUtils.IMAGE_EXTENSION);
@@ -61,7 +61,7 @@ public class AiImageController {
                 log.warn("图片保存失败，继续执行AI识别", e);
             }
 
-            // 2. 图片转 Resource
+            //图片转 Resource
             ByteArrayResource imageResource = new ByteArrayResource(file.getBytes()) {
                 @Override
                 public String getFilename() {
@@ -69,7 +69,7 @@ public class AiImageController {
                 }
             };
 
-            // 2. 构建消息
+            //构建消息
             MediaType mediaType = MediaTypeFactory.getMediaType(imageResource)
                     .orElse(MediaType.IMAGE_JPEG);
 
@@ -81,18 +81,17 @@ public class AiImageController {
                     List.of(new Media(mediaType, imageResource))
             );
 
-            // 3. 调用 AI
+            //调用 AI
             String content = chatClient.prompt()
                     .messages(userMessage)
                     .call()
                     .content();
 
-            // 4. 解析 JSON（去除 AI 可能返回的 markdown 代码块标记）
             JSONObject json = JSON.parseObject(extractJson(content));
             String foodName = json.getString("name");
             Integer calories = json.getInteger("calories");
 
-            // 5. 保存到数据库
+            //保存到数据库
             FoodRecognition record = new FoodRecognition();
             record.setUserId(userId);
             record.setImageName(file.getOriginalFilename());

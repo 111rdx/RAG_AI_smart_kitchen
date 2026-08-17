@@ -1,8 +1,9 @@
 package com.mashang.domain.entity;
 
-import lombok.Data;
-import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import lombok.Data;
+
 import java.util.Date;
 
 @Data
@@ -40,6 +41,8 @@ public class MsReport {
     private String handleResult;
 
     private String handleRemark;
+
+    private String handleLimit;
 
     private String handleBy;
 

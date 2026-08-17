@@ -1,8 +1,9 @@
 package com.mashang.domain.entity;
 
-import lombok.Data;
-import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import lombok.Data;
+
 import java.util.Date;
 
 @Data
@@ -13,7 +14,7 @@ public class MsSign {
 
     private Long userId;
 
-    private Long feedId;
+    private Long recipeId;
 
     private Date signDate;
 

@@ -1,8 +1,19 @@
 package com.ruoyi.service;
 
+import com.ruoyi.domain.entity.AiChatLog;
 import reactor.core.publisher.Flux;
+
+import java.util.Map;
 
 public interface IAiChatService {
 
     Flux<String> chatStream(String message, Long currentUserId);
+
+    Map<String, Object> getLogList(Integer pageNum, Integer pageSize, String keyword, Integer markStatus);
+
+    AiChatLog getLogDetail(Long logId);
+
+    boolean markLog(Long logId, Integer markStatus);
+
+    Map<String, Object> getStatistics();
 }

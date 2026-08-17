@@ -2,7 +2,6 @@ package com.mashang.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.mashang.domain.create.MsFeedbackCreate;
 import com.mashang.domain.entity.MsFeedback;
 import com.mashang.domain.query.MsFeedbackQuery;
 import com.mashang.domain.vo.FeedbackStatVo;
@@ -10,27 +9,25 @@ import com.mashang.domain.vo.MsFeedbackDetail;
 import com.mashang.domain.vo.MsFeedbackVo;
 import com.mashang.mapping.MsFeedbackMapping;
 import com.mashang.service.IMsFeedbackService;
+import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.core.domain.R;
 import com.ruoyi.common.core.page.PageQuery;
 import com.ruoyi.common.core.page.TableDataInfo;
-import com.ruoyi.common.utils.DateUtils;
 import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.common.utils.StringUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.apache.commons.lang3.RandomStringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.beans.factory.annotation.Autowired;
-import com.ruoyi.common.core.controller.BaseController;
 
 import java.util.Date;
 
 
-@Tag(name = "反馈模块")
 @RestController
 @RequestMapping("/msFeedback")
+@Tag(name = "管理端反馈模块")
 public class MsFeedbackController extends BaseController {
 
     @Autowired
@@ -83,36 +80,13 @@ public class MsFeedbackController extends BaseController {
     @PostMapping("/reply")
     public R reply(@RequestParam @Validated Long feedbackId,@RequestParam @Validated String replyContent) {
         MsFeedback reply = msFeedbackService.getById(feedbackId);
-        reply.setContent(replyContent);
-//        reply.setReplyBy(SecurityUtils.getUsername());
+        reply.setReplyContent(replyContent);
+        reply.setReplyBy(SecurityUtils.getUsername());
+        reply.setUpdateBy(SecurityUtils.getUsername());
         long milliTs = System.currentTimeMillis();
         reply.setReplyTime(new Date(milliTs));
+        reply.setUpdateTime(new Date(milliTs));
         return msFeedbackService.updateById(reply) ? R.ok() : R.fail();
-    }
-
-    @Operation(summary = "导入图片",description = "用于反馈导入截图")
-    @PostMapping("/input")
-    public R input() {
-        return null;
-    }
-
-    @Operation(summary = "新增反馈",description = "新增反馈")
-    @PostMapping("/create")
-    public R create(@RequestBody @Validated MsFeedbackCreate msFeedbackCreate) {
-        MsFeedback create = MsFeedbackMapping.INSTANCE.toCreate(msFeedbackCreate);
-        //获取创建人
-        create.setUserId(1L);
-//        create.setCreateBy(SecurityUtils.getUsername());
-//        create.setUpdateBy(SecurityUtils.getUsername());
-        //新增自动填充编号 时间串 yyyyMMddHHmmss + 4位随机数字
-        String dateStr = DateUtils.dateTimeNow(DateUtils.YYYYMMDDHHMMSS);
-        String randomNum = RandomStringUtils.insecure().nextNumeric(4);
-        create.setFeedbackNo("FK" + dateStr + randomNum);
-        //获取创建时间
-        long milliTs = System.currentTimeMillis();
-        create.setCreateTime(new Date(milliTs));
-        create.setUpdateTime(new Date(milliTs));
-        return msFeedbackService.save(create) ? R.ok() : R.fail();
     }
 
 

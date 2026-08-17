@@ -14,9 +14,9 @@ public interface MsFeedbackMapping {
 
     MsFeedbackMapping INSTANCE = Mappers.getMapper(MsFeedbackMapping.class);
 
-    Page<MsFeedbackVo> topage(Page<MsFeedback> page);
-
     MsFeedbackVo toVo(MsFeedback msFeedback);
+
+    Page<MsFeedbackVo> topage(Page<MsFeedback> page);
 
     MsFeedbackDetail toDetail(MsFeedback msFeedback);
 

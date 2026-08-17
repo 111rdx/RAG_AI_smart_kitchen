@@ -65,6 +65,15 @@ spring:
       # 热部署开关
       enabled: true
 
+  # ===== 新增 AI 配置 =====
+  ai:
+    ollama:
+      base-url: http://localhost:11434
+      chat:
+        options:
+          model: qwen:1.8b-chat
+          temperature: 0.7
+
 # token配置
 token:
   # 令牌自定义标识
@@ -109,6 +118,14 @@ recommendation:
   popularity-ratio: 0.25
   freshness-ratio: 0.15
 
+# ===== 新增 RAG 配置 =====
+rag:
+  top-k: 3                    # 检索返回的文档数量
+  similarity-threshold: 0.7   # 相似度阈值
+  chunk-size: 500             # 文档分块大小
+  chunk-overlap: 100          # 分块重叠大小
+  max-tokens: 2048            # 最大生成 token 数
+
 # Springdoc配置
 springdoc:
   default-flat-param-object: true
@@ -119,10 +136,19 @@ springdoc:
     path: /swagger-ui.html
     tags-sorter: alpha
   group-configs:
-    - group: 'default'
-      display-name: '测试模块'
-      paths-to-match: '/**'
-      packages-to-scan: com.ruoyi.web.controller.tool,com.ruoyi.controller,com.mashang.controller
+    - group: 'admin'
+      display-name: '管理端接口'
+      paths-to-match:
+        - '/system/**'
+        - '/monitor/**'
+        - '/tool/**'
+        - '/quartz/**'
+      packages-to-scan: com.ruoyi.web.controller,com.ruoyi.system.controller,com.ruoyi.quartz.controller,com.ruoyi.generator.controller,com.ruoyi.manage_controller,com.mashang.manage_controller
+    - group: 'app'
+      display-name: '用户端接口'
+      paths-to-match:
+        - '/**'
+      packages-to-scan: com.ruoyi.controller,com.ruoyi.user_controller,com.mashang.controller,com.mashang.user_controller
 
 # 防盗链配置
 referer:

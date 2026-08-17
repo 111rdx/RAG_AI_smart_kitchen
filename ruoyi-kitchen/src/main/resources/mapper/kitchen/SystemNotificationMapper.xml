@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mapper.SystemNotificationMapper">
+    <select id="selectByUserId" resultType="com.ruoyi.domain.vo.NotificationResponse">
+        SELECT notification_id, notification_type, title, content, target_type, target_id, read_flag, create_time
+        FROM ms_system_notification WHERE user_id = #{userId} ORDER BY notification_id DESC
+    </select>
+    <update id="markRead">UPDATE ms_system_notification SET read_flag = '1' WHERE notification_id = #{notificationId} AND user_id = #{userId}</update>
+    <update id="markAllRead">UPDATE ms_system_notification SET read_flag = '1' WHERE user_id = #{userId} AND read_flag = '0'</update>
+    <select id="countUnread" resultType="java.lang.Long">SELECT COUNT(*) FROM ms_system_notification WHERE user_id = #{userId} AND read_flag = '0'</select>
+</mapper>

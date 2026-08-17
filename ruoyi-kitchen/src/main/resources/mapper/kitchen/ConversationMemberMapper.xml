@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mapper.ConversationMemberMapper">
+    <select id="selectMember" resultType="com.ruoyi.domain.entity.ConversationMember">
+        SELECT * FROM ms_conversation_member WHERE conversation_id = #{conversationId} AND user_id = #{userId}
+    </select>
+    <update id="updateLastRead">
+        UPDATE ms_conversation_member
+        SET last_read_message_id = GREATEST(last_read_message_id, #{messageId})
+        WHERE conversation_id = #{conversationId}
+          AND user_id = #{userId}
+          AND member_status = '0'
+    </update>
+    <select id="countAdministrators" resultType="int">
+        SELECT COUNT(*) FROM ms_conversation_member WHERE conversation_id = #{conversationId}
+        AND member_status = '0' AND member_role = '1'
+    </select>
+    <select id="countActiveMembers" resultType="int">
+        SELECT COUNT(*) FROM ms_conversation_member WHERE conversation_id = #{conversationId} AND member_status = '0'
+    </select>
+</mapper>

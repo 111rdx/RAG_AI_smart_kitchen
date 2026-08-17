@@ -2,6 +2,8 @@ package com.ruoyi.user_controller;
 
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ruoyi.common.annotation.Anonymous;
 import com.ruoyi.common.config.RuoYiConfig;
 import com.ruoyi.common.core.domain.AjaxResult;
@@ -27,7 +29,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.util.List;
+import java.util.*;
 
 @Slf4j
 @RestController
@@ -38,14 +40,19 @@ public class AiImageController {
     private final ChatClient chatClient;
     private final IAiImageService aiImageService;
 
+    private static final String PROMPT_TEXT =
+            "请分析这张食物图片，并返回JSON格式：\n" +
+            "{\"name\":\"食物名称\",\"calories\":卡路里数值," +
+            "\"protein\":蛋白质克数,\"fat\":脂肪克数,\"carbs\":碳水克数," +
+            "\"fiber\":膳食纤维克数,\"confidence\":置信度0到100," +
+            "\"healthTip\":\"健康提示\"}\n" +
+            "只返回JSON，不要其他内容。";
+
     public AiImageController(ChatClient.Builder chatClientBuilder, IAiImageService aiImageService) {
         this.chatClient = chatClientBuilder.build();
         this.aiImageService = aiImageService;
     }
 
-    /**
-     * 同步识别食物热量
-     */
     @Operation(summary = "AI识别热量（同步）")
     @PostMapping("/recognize")
     @Transactional
@@ -53,7 +60,6 @@ public class AiImageController {
         try {
             Long userId = SecurityUtils.getUserId();
 
-            // 1. 保存图片到磁盘
             String imageUrl = null;
             try {
                 imageUrl = FileUploadUtils.upload(RuoYiConfig.getProfile() + "/aiImage", file, MimeTypeUtils.IMAGE_EXTENSION);
@@ -61,7 +67,6 @@ public class AiImageController {
                 log.warn("图片保存失败，继续执行AI识别", e);
             }
 
-            // 2. 图片转 Resource
             ByteArrayResource imageResource = new ByteArrayResource(file.getBytes()) {
                 @Override
                 public String getFilename() {
@@ -69,48 +74,44 @@ public class AiImageController {
                 }
             };
 
-            // 2. 构建消息
             MediaType mediaType = MediaTypeFactory.getMediaType(imageResource)
                     .orElse(MediaType.IMAGE_JPEG);
 
-            UserMessage userMessage = new UserMessage(
-                    "请分析这张食物图片，并回答以下问题：\n" +
-                            "1. 这是什么食物？\n" +
-                            "2. 估计这份食物的热量是多少千卡？\n" +
-                            "请以JSON格式返回，包含'name'和'calories'字段。",
-                    List.of(new Media(mediaType, imageResource))
-            );
+            UserMessage userMessage = new UserMessage(PROMPT_TEXT,
+                    List.of(new Media(mediaType, imageResource)));
 
-            // 3. 调用 AI
             String content = chatClient.prompt()
                     .messages(userMessage)
                     .call()
                     .content();
 
-            // 4. 解析 JSON（去除 AI 可能返回的 markdown 代码块标记）
             JSONObject json = JSON.parseObject(extractJson(content));
             String foodName = json.getString("name");
             Integer calories = json.getInteger("calories");
+            Double protein = json.getDouble("protein");
+            Double fat = json.getDouble("fat");
+            Double carbs = json.getDouble("carbs");
+            Double fiber = json.getDouble("fiber");
+            Double confidence = json.getDouble("confidence");
+            String healthTip = json.getString("healthTip");
 
-            // 5. 保存到数据库
             FoodRecognition record = new FoodRecognition();
             record.setUserId(userId);
             record.setImageName(file.getOriginalFilename());
             record.setImageUrl(imageUrl);
             record.setFoodName(foodName);
             record.setCalories(calories);
+            record.setProtein(protein);
+            record.setFat(fat);
+            record.setCarbs(carbs);
+            record.setFiber(fiber);
+            record.setConfidence(confidence);
+            record.setHealthTip(healthTip);
             record.setResultJson(content);
             record.setStatus(1);
             aiImageService.save(record);
 
-            return AjaxResult.success(FoodRecognitionVO.builder()
-                    .id(record.getId())
-                    .foodName(foodName)
-                    .calories(calories)
-                    .resultJson(content)
-                    .status(1)
-                    .imageUrl(imageUrl)
-                    .build());
+            return AjaxResult.success(buildVO(record));
 
         } catch (IOException e) {
             log.error("图片读取失败", e);
@@ -121,13 +122,9 @@ public class AiImageController {
         }
     }
 
-    /**
-     * 流式识别食物热量
-     */
     @Operation(summary = "AI识别热量（流式）")
-    @Transactional
-    @Anonymous
     @PostMapping(value = "/recognize-stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @Anonymous
     public ResponseEntity<?> recognizeImageStream(@RequestParam("file") MultipartFile file) {
         try {
             Long userIdTemp;
@@ -138,7 +135,6 @@ public class AiImageController {
             }
             final Long userId = userIdTemp;
 
-            // 1. 保存图片到磁盘
             String imageUrlTemp = null;
             try {
                 imageUrlTemp = FileUploadUtils.upload(RuoYiConfig.getProfile() + "/aiImage", file, MimeTypeUtils.IMAGE_EXTENSION);
@@ -147,7 +143,6 @@ public class AiImageController {
             }
             final String imageUrl = imageUrlTemp;
 
-            // 2. 图片转 Resource
             ByteArrayResource imageResource = new ByteArrayResource(file.getBytes()) {
                 @Override
                 public String getFilename() {
@@ -155,19 +150,12 @@ public class AiImageController {
                 }
             };
 
-            // 2. 构建消息
             MediaType mediaType = MediaTypeFactory.getMediaType(imageResource)
                     .orElse(MediaType.IMAGE_JPEG);
 
-            UserMessage userMessage = new UserMessage(
-                    "请分析这张食物图片，并回答以下问题：\n" +
-                            "1. 这是什么食物？\n" +
-                            "2. 估计这份食物的热量是多少千卡？\n" +
-                            "请以JSON格式返回，包含'name'和'calories'字段。",
-                    List.of(new Media(mediaType, imageResource))
-            );
+            UserMessage userMessage = new UserMessage(PROMPT_TEXT,
+                    List.of(new Media(mediaType, imageResource)));
 
-            // 3. 流式调用
             StringBuilder fullContent = new StringBuilder();
 
             return ResponseEntity.ok()
@@ -188,6 +176,12 @@ public class AiImageController {
                                         JSONObject json = JSON.parseObject(jsonStr);
                                         String foodName = json.getString("name");
                                         Integer calories = json.getInteger("calories");
+                                        Double protein = json.getDouble("protein");
+                                        Double fat = json.getDouble("fat");
+                                        Double carbs = json.getDouble("carbs");
+                                        Double fiber = json.getDouble("fiber");
+                                        Double confidence = json.getDouble("confidence");
+                                        String healthTip = json.getString("healthTip");
 
                                         FoodRecognition record = new FoodRecognition();
                                         record.setUserId(userId);
@@ -195,6 +189,12 @@ public class AiImageController {
                                         record.setImageUrl(imageUrl);
                                         record.setFoodName(foodName);
                                         record.setCalories(calories);
+                                        record.setProtein(protein);
+                                        record.setFat(fat);
+                                        record.setCarbs(carbs);
+                                        record.setFiber(fiber);
+                                        record.setConfidence(confidence);
+                                        record.setHealthTip(healthTip);
                                         record.setResultJson(fullContent.toString());
                                         record.setStatus(1);
                                         aiImageService.save(record);
@@ -205,9 +205,7 @@ public class AiImageController {
                                     log.error("保存识别记录失败", e);
                                 }
                             })
-                            .doOnError(e -> {
-                                log.error("流式识别失败", e);
-                            }));
+                            .doOnError(e -> log.error("流式识别失败", e)));
 
         } catch (IOException e) {
             log.error("图片读取失败", e);
@@ -220,9 +218,6 @@ public class AiImageController {
         }
     }
 
-    /**
-     * 查询识别记录
-     */
     @Operation(summary = "查询识别记录")
     @GetMapping("/record/{id}")
     public AjaxResult getRecord(@PathVariable Long id) {
@@ -236,47 +231,61 @@ public class AiImageController {
             return AjaxResult.error("记录不存在");
         }
 
-        return AjaxResult.success(FoodRecognitionVO.builder()
-                .id(record.getId())
-                .foodName(record.getFoodName())
-                .calories(record.getCalories())
-                .resultJson(record.getResultJson())
-                .status(record.getStatus())
-                .errorMsg(record.getErrorMsg())
-                .imageUrl(record.getImageUrl())
-                .createTime(record.getCreateTime())
-                .build());
+        return AjaxResult.success(buildVO(record));
     }
 
-    /**
-     * 查询识别历史
-     */
     @Operation(summary = "查询识别历史")
     @GetMapping("/history")
-    public AjaxResult getHistory() {
-        Long userId = SecurityUtils.getUserId();
-        List<FoodRecognitionVO> list = aiImageService.lambdaQuery()
-                .eq(FoodRecognition::getUserId, userId)
-                .orderByDesc(FoodRecognition::getCreateTime)
-                .list()
-                .stream()
-                .map(record -> FoodRecognitionVO.builder()
-                        .id(record.getId())
-                        .foodName(record.getFoodName())
-                        .calories(record.getCalories())
-                        .status(record.getStatus())
-                        .errorMsg(record.getErrorMsg())
-                        .imageUrl(record.getImageUrl())
-                        .createTime(record.getCreateTime())
-                        .build())
-                .toList();
+    public AjaxResult getHistory(
+            @RequestParam(defaultValue = "1") Integer pageNum,
+            @RequestParam(defaultValue = "10") Integer pageSize,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Integer status) {
 
-        return AjaxResult.success(list);
+        Long userId = SecurityUtils.getUserId();
+        Page<FoodRecognition> page = new Page<>(pageNum, pageSize);
+        LambdaQueryWrapper<FoodRecognition> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(FoodRecognition::getUserId, userId);
+        if (keyword != null && !keyword.isEmpty()) {
+            wrapper.like(FoodRecognition::getFoodName, keyword);
+        }
+        if (status != null) {
+            wrapper.eq(FoodRecognition::getStatus, status);
+        }
+        wrapper.orderByDesc(FoodRecognition::getCreateTime);
+        Page<FoodRecognition> result = aiImageService.page(page, wrapper);
+
+        Map<String, Object> map = new HashMap<>();
+        map.put("rows", result.getRecords().stream().map(this::buildVO).toList());
+        map.put("total", result.getTotal());
+        return AjaxResult.success(map);
     }
 
-    /**
-     * 更新识别记录（手动修正食物名称/热量）
-     */
+    @Operation(summary = "识图统计")
+    @GetMapping("/statistics")
+    public AjaxResult getStatistics() {
+        Long userId = SecurityUtils.getUserId();
+
+        long total = aiImageService.count(new LambdaQueryWrapper<FoodRecognition>()
+                .eq(FoodRecognition::getUserId, userId));
+        long success = aiImageService.count(new LambdaQueryWrapper<FoodRecognition>()
+                .eq(FoodRecognition::getUserId, userId)
+                .eq(FoodRecognition::getStatus, 1));
+        long failed = aiImageService.count(new LambdaQueryWrapper<FoodRecognition>()
+                .eq(FoodRecognition::getUserId, userId)
+                .eq(FoodRecognition::getStatus, 2));
+        long unrecognized = aiImageService.count(new LambdaQueryWrapper<FoodRecognition>()
+                .eq(FoodRecognition::getUserId, userId)
+                .eq(FoodRecognition::getStatus, 3));
+
+        Map<String, Object> map = new HashMap<>();
+        map.put("total", total);
+        map.put("success", success);
+        map.put("failed", failed);
+        map.put("unrecognized", unrecognized);
+        return AjaxResult.success(map);
+    }
+
     @Operation(summary = "更新识别记录")
     @PutMapping("/record")
     @Transactional
@@ -298,9 +307,6 @@ public class AiImageController {
         return AjaxResult.success();
     }
 
-    /**
-     * 删除识别记录
-     */
     @Operation(summary = "删除识别记录")
     @DeleteMapping("/record/{id}")
     @Transactional
@@ -319,9 +325,25 @@ public class AiImageController {
         return AjaxResult.success();
     }
 
-    /**
-     * 从 AI 返回内容中提取 JSON，去除 markdown 代码块标记（```json ... ```）
-     */
+    private FoodRecognitionVO buildVO(FoodRecognition record) {
+        return FoodRecognitionVO.builder()
+                .id(record.getId())
+                .foodName(record.getFoodName())
+                .calories(record.getCalories())
+                .protein(record.getProtein())
+                .fat(record.getFat())
+                .carbs(record.getCarbs())
+                .fiber(record.getFiber())
+                .confidence(record.getConfidence())
+                .healthTip(record.getHealthTip())
+                .resultJson(record.getResultJson())
+                .status(record.getStatus())
+                .errorMsg(record.getErrorMsg())
+                .imageUrl(record.getImageUrl())
+                .createTime(record.getCreateTime())
+                .build();
+    }
+
     private String extractJson(String content) {
         if (content == null) {
             return null;

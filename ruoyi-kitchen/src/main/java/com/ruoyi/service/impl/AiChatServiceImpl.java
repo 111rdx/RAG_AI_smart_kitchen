@@ -1,26 +1,31 @@
 package com.ruoyi.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ruoyi.domain.entity.AiChatLog;
 import com.ruoyi.mapper.AiChatMapper;
 import com.ruoyi.service.IAiChatService;
 import jakarta.annotation.Resource;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 
-import java.util.Date;
+import java.util.*;
 
 @Service
 public class AiChatServiceImpl extends ServiceImpl<AiChatMapper, AiChatLog> implements IAiChatService {
     private final ChatClient chatClient;
 
-    // 注入 Mapper
     @Resource
     private AiChatMapper aiChatLogMapper;
 
-    // 注入 Spring AI 的 Client
+    @Value("${spring.ai.ollama.chat.options.model:ollama}")
+    private String modelName;
+
     public AiChatServiceImpl(ChatClient.Builder builder) {
         this.chatClient = builder.build();
     }
@@ -28,28 +33,85 @@ public class AiChatServiceImpl extends ServiceImpl<AiChatMapper, AiChatLog> impl
     @Override
     @Transactional
     public Flux<String> chatStream(String message, Long currentUserId) {
-        //创建一个 StringBuilder，用于收集所有流式片段，以便最后存库
         StringBuilder fullResponse = new StringBuilder();
 
-        //调用大模型，并返回 Flux 流给前端，但同时要在 doOnNext 里偷偷收集数据
         return chatClient.prompt()
                 .user(message)
                 .stream()
                 .content()
-                .doOnNext(chunk -> {
-                    // 每当 AI 吐出一个字/词时，往 StringBuilder 里追加
-                    fullResponse.append(chunk);
-                })
+                .doOnNext(chunk -> fullResponse.append(chunk))
                 .doFinally(signalType -> {
-                    //当流式传输彻底结束时（AI 讲完了），执行存库操作！
                     AiChatLog log = new AiChatLog();
                     log.setUserId(currentUserId);
                     log.setUserMessage(message);
-                    log.setAiResponse(fullResponse.toString()); // 把完整回答放进去
+                    log.setAiResponse(fullResponse.toString());
                     log.setCreateTime(new Date());
-
-                    aiChatLogMapper.insert(log); // 插入数据库
-                    System.out.println(" 已保存 AI 对话记录到数据库，长度：" + fullResponse.length());
+                    log.setModelType("聊天模型");
+                    log.setModelName(modelName);
+                    log.setMarkStatus(0);
+                    aiChatLogMapper.insert(log);
+                    System.out.println("已保存AI对话记录，长度：" + fullResponse.length());
                 });
+    }
+
+    @Override
+    public Map<String, Object> getLogList(Integer pageNum, Integer pageSize, String keyword, Integer markStatus) {
+        Page<AiChatLog> page = new Page<>(pageNum, pageSize);
+        LambdaQueryWrapper<AiChatLog> wrapper = new LambdaQueryWrapper<>();
+        if (keyword != null && !keyword.isEmpty()) {
+            wrapper.and(w -> w.like(AiChatLog::getUserMessage, keyword)
+                    .or().like(AiChatLog::getAiResponse, keyword));
+        }
+        if (markStatus != null) {
+            wrapper.eq(AiChatLog::getMarkStatus, markStatus);
+        }
+        wrapper.orderByDesc(AiChatLog::getCreateTime);
+        Page<AiChatLog> result = this.page(page, wrapper);
+
+        Map<String, Object> map = new HashMap<>();
+        map.put("rows", result.getRecords());
+        map.put("total", result.getTotal());
+        return map;
+    }
+
+    @Override
+    public AiChatLog getLogDetail(Long logId) {
+        return this.getById(logId);
+    }
+
+    @Override
+    public boolean markLog(Long logId, Integer markStatus) {
+        LambdaUpdateWrapper<AiChatLog> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(AiChatLog::getLogId, logId)
+                .set(AiChatLog::getMarkStatus, markStatus);
+        return this.update(wrapper);
+    }
+
+    @Override
+    public Map<String, Object> getStatistics() {
+        Calendar cal = Calendar.getInstance();
+        cal.set(Calendar.HOUR_OF_DAY, 0);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        Date startOfDay = cal.getTime();
+
+        long total = this.count(new LambdaQueryWrapper<AiChatLog>()
+                .ge(AiChatLog::getCreateTime, startOfDay));
+        long normal = this.count(new LambdaQueryWrapper<AiChatLog>()
+                .ge(AiChatLog::getCreateTime, startOfDay)
+                .eq(AiChatLog::getMarkStatus, 0));
+        long warning = this.count(new LambdaQueryWrapper<AiChatLog>()
+                .ge(AiChatLog::getCreateTime, startOfDay)
+                .eq(AiChatLog::getMarkStatus, 1));
+        long violation = this.count(new LambdaQueryWrapper<AiChatLog>()
+                .ge(AiChatLog::getCreateTime, startOfDay)
+                .eq(AiChatLog::getMarkStatus, 2));
+
+        Map<String, Object> map = new HashMap<>();
+        map.put("totalToday", total);
+        map.put("normalToday", normal);
+        map.put("warningToday", warning);
+        map.put("violationToday", violation);
+        return map;
     }
 }

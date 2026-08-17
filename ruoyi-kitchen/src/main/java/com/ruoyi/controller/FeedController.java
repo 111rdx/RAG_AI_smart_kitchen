@@ -10,6 +10,7 @@ import com.ruoyi.domain.dto.FeedCommentRequest;
 import com.ruoyi.domain.dto.FeedQuery;
 import com.ruoyi.domain.dto.FeedSaveRequest;
 import com.ruoyi.domain.vo.RecommendationPage;
+import com.ruoyi.domain.vo.RecommendationTableDataInfo;
 import com.ruoyi.domain.vo.FeedResponse;
 import com.ruoyi.service.IFeedCommentService;
 import com.ruoyi.service.IFeedService;
@@ -35,16 +36,18 @@ public class FeedController extends BaseController
     private final IFeedService feedService;
     private final IFeedCommentService feedCommentService;
 
-    @Operation(summary = "查询社区动态", description = "type 为 recommend 或 following；recommend 使用个性化排序，following 按发布时间倒序返回。")
+    @Operation(summary = "查询社区动态", description = "type 为 recommend 或 following；recommend 首次请求不传推荐批次参数，换一批时回传响应中的recommendationRequestId与nextCursor；following按发布时间倒序返回。")
     @GetMapping
-    public TableDataInfo list(@RequestParam(defaultValue = "recommend") String type, @Valid FeedQuery query)
+    public TableDataInfo list(@RequestParam(defaultValue = "recommend") String type, @Valid FeedQuery query,
+            @RequestParam(required = false) String recommendationRequestId,
+            @RequestParam(required = false) @Min(value = 0, message = "推荐游标不能小于0") Integer cursor)
     {
         if ("recommend".equals(type))
         {
             com.ruoyi.common.core.page.PageDomain pageDomain = com.ruoyi.common.core.page.TableSupport.getPageDomain();
             RecommendationPage<FeedResponse> page = feedService.listRecommended(getUserId(), query,
-                    pageDomain.getPageNum(), pageDomain.getPageSize());
-            return getDataTable(page.getRows(), page.getTotal());
+                    pageDomain.getPageNum(), pageDomain.getPageSize(), recommendationRequestId, cursor);
+            return new RecommendationTableDataInfo<>(page);
         }
         if ("following".equals(type))
         {
@@ -89,6 +92,14 @@ public class FeedController extends BaseController
     {
         startPage();
         return getDataTable(feedService.listFavorites(getUserId(), query));
+    }
+
+    @Operation(summary = "查询我点赞的动态")
+    @GetMapping("/likes")
+    public TableDataInfo likes(@Valid FeedQuery query)
+    {
+        startPage();
+        return getDataTable(feedService.listLikes(getUserId(), query));
     }
 
     @Operation(summary = "发布动态", description = "动态发布后进入管理端审核，审核通过后才会出现在公开社区。")

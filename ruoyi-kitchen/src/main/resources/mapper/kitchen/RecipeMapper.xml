@@ -30,6 +30,19 @@
         <result property="updateTime" column="update_time"/>
     </resultMap>
 
+    <resultMap id="RecommendationCandidateMap" type="com.ruoyi.domain.vo.RecommendationCandidateRecord">
+        <id property="targetId" column="target_id"/>
+        <result property="authorId" column="author_id"/>
+        <result property="categoryId" column="category_id"/>
+        <result property="labelsJson" column="labels_json"/>
+        <result property="searchText" column="search_text"/>
+        <result property="publishedTime" column="published_time"/>
+        <result property="likeCount" column="like_count"/>
+        <result property="favoriteCount" column="favorite_count"/>
+        <result property="commentCount" column="comment_count"/>
+        <result property="viewCount" column="view_count"/>
+    </resultMap>
+
     <resultMap id="ReviewSummaryMap" type="com.ruoyi.domain.vo.RecipeReviewSummaryResponse">
         <result property="pendingCount" column="pending_count"/>
         <result property="approvedCount" column="approved_count"/>
@@ -58,6 +71,41 @@
         <if test="query.publishStatus != null and query.publishStatus != ''">AND r.publish_status = #{query.publishStatus}</if>
     </sql>
 
+    <sql id="recommendationVisibilityConditions">
+        AND u.status = '0' AND u.del_flag = '0'
+        AND NOT EXISTS (
+            SELECT 1 FROM ms_user_blacklist blacklist
+            WHERE (blacklist.user_id = #{userId} AND blacklist.blocked_user_id = r.author_id)
+               OR (blacklist.user_id = r.author_id AND blacklist.blocked_user_id = #{userId})
+        )
+        AND NOT EXISTS (
+            SELECT 1 FROM ms_content_report report
+            WHERE report.reporter_id = #{userId} AND report.target_type = '0' AND report.target_id = r.recipe_id
+        )
+    </sql>
+
+    <sql id="personalizedCandidateCondition">
+        <choose>
+            <when test="(categoryIds != null and !categoryIds.isEmpty()) or (topics != null and !topics.isEmpty())">
+                AND (
+                    <if test="categoryIds != null and !categoryIds.isEmpty()">
+                        r.category_id IN
+                        <foreach collection="categoryIds" item="categoryId" open="(" separator="," close=")">
+                            #{categoryId}
+                        </foreach>
+                    </if>
+                    <if test="categoryIds != null and !categoryIds.isEmpty() and topics != null and !topics.isEmpty()">OR</if>
+                    <if test="topics != null and !topics.isEmpty()">
+                        <foreach collection="topics" item="topic" open="(" separator=" OR " close=")">
+                            JSON_CONTAINS(COALESCE(r.tags_json, JSON_ARRAY()), JSON_QUOTE(#{topic}))
+                        </foreach>
+                    </if>
+                )
+            </when>
+            <otherwise>AND 1 = 0</otherwise>
+        </choose>
+    </sql>
+
     <select id="selectPublicList" resultMap="RecipeRecordMap">
         SELECT <include refid="recipeColumns"/> FROM ms_recipe r
         INNER JOIN ms_recipe_category c ON c.category_id = r.category_id
@@ -80,10 +128,43 @@
         INNER JOIN ms_recipe_category c ON c.category_id = r.category_id
         INNER JOIN sys_user u ON u.user_id = r.author_id
         WHERE r.del_flag = '0' AND r.audit_status = '2' AND r.publish_status = '1' AND c.status = '0'
+        <include refid="recommendationVisibilityConditions"/>
         <if test="recipeIds != null and !recipeIds.isEmpty()">
             AND r.recipe_id IN
             <foreach collection="recipeIds" item="recipeId" open="(" separator="," close=")">#{recipeId}</foreach>
         </if>
+    </select>
+
+    <select id="selectRecommendationCandidates" resultMap="RecommendationCandidateMap">
+        SELECT r.recipe_id AS target_id, r.author_id, r.category_id, r.tags_json AS labels_json,
+               CONCAT_WS(' ', r.title, r.summary, r.tags_json) AS search_text, r.published_time,
+               r.like_count, r.favorite_count, r.comment_count, r.view_count
+        FROM ms_recipe r
+        INNER JOIN ms_recipe_category c ON c.category_id = r.category_id
+        INNER JOIN sys_user u ON u.user_id = r.author_id
+        WHERE r.del_flag = '0' AND r.audit_status = '2' AND r.publish_status = '1' AND c.status = '0'
+        <include refid="recommendationVisibilityConditions"/>
+        <include refid="queryConditions"/>
+        <if test="channel == 'PERSONALIZED'">
+            <include refid="personalizedCandidateCondition"/>
+        </if>
+        <choose>
+            <when test="channel == 'POPULAR'">
+                ORDER BY (r.like_count * 2 + r.favorite_count * 3 + r.comment_count + r.view_count * 0.2) DESC,
+                         r.published_time DESC, r.recipe_id DESC
+            </when>
+            <when test="channel == 'FRESH'">
+                ORDER BY r.published_time DESC, r.recipe_id DESC
+            </when>
+            <when test="channel == 'EXPLORE'">
+                ORDER BY CRC32(CONCAT(r.recipe_id, ':', #{seed})), r.recipe_id DESC
+            </when>
+            <otherwise>
+                ORDER BY (r.like_count * 2 + r.favorite_count * 3 + r.comment_count + r.view_count * 0.2) DESC,
+                         r.published_time DESC, r.recipe_id DESC
+            </otherwise>
+        </choose>
+        LIMIT #{limit}
     </select>
 
     <select id="selectFavoritePublicList" resultMap="RecipeRecordMap">

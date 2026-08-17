@@ -61,14 +61,17 @@ public class RecipeServiceImpl implements IRecipeService
     }
 
     @Override
-    public RecommendationPage<RecipeResponse> listRecommended(Long userId, RecipeQuery query, int pageNum, int pageSize)
+    public RecommendationPage<RecipeResponse> listRecommended(Long userId, RecipeQuery query, int pageNum, int pageSize,
+            String recommendationRequestId, Integer cursor)
     {
-        RecommendationPage<Long> page = recommendationService.recommendRecipeIds(userId, query, pageNum, pageSize);
+        RecommendationPage<Long> page = recommendationService.recommendRecipeIds(userId, query, pageNum, pageSize,
+                recommendationRequestId, cursor);
         if (page.getRows().isEmpty())
         {
-            return new RecommendationPage<>(Collections.emptyList(), page.getTotal());
+            return new RecommendationPage<>(Collections.emptyList(), page.getTotal(), page.getRecommendationRequestId(),
+                    page.getNextCursor(), page.isHasMore());
         }
-        List<RecipeResponse> responses = toResponses(recipeMapper.selectPublicList(query), userId);
+        List<RecipeResponse> responses = toResponses(recipeMapper.selectPublicByIds(userId, page.getRows()), userId);
         java.util.Map<Long, RecipeResponse> responseById = new java.util.HashMap<>();
         for (RecipeResponse response : responses) responseById.put(response.getRecipeId(), response);
         List<RecipeResponse> ordered = new java.util.ArrayList<>();
@@ -77,7 +80,8 @@ public class RecipeServiceImpl implements IRecipeService
             RecipeResponse response = responseById.get(recipeId);
             if (response != null) ordered.add(response);
         }
-        return new RecommendationPage<>(ordered, page.getTotal());
+        return new RecommendationPage<>(ordered, page.getTotal(), page.getRecommendationRequestId(),
+                page.getNextCursor(), page.isHasMore());
     }
 
     @Transactional(rollbackFor = Exception.class)

@@ -5,6 +5,7 @@ import com.ruoyi.domain.dto.FeedQuery;
 import com.ruoyi.domain.entity.Feed;
 import com.ruoyi.domain.vo.FeedRecord;
 import com.ruoyi.domain.vo.FeedTopicResponse;
+import com.ruoyi.domain.vo.RecommendationCandidateRecord;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -20,9 +21,16 @@ public interface FeedMapper extends BaseMapper<Feed>
 
     List<FeedRecord> selectFavoritePublicList(@Param("userId") Long userId, @Param("query") FeedQuery query);
 
+    List<FeedRecord> selectLikedPublicList(@Param("userId") Long userId, @Param("query") FeedQuery query);
+
     FeedRecord selectPublicById(Long feedId);
 
-    List<FeedRecord> selectPublicByIds(@Param("feedIds") Collection<Long> feedIds);
+    List<FeedRecord> selectPublicByIds(@Param("userId") Long userId, @Param("feedIds") Collection<Long> feedIds);
+
+    List<RecommendationCandidateRecord> selectRecommendationCandidates(@Param("userId") Long userId,
+            @Param("query") FeedQuery query, @Param("categoryIds") Collection<Long> categoryIds,
+            @Param("topics") Collection<String> topics, @Param("channel") String channel,
+            @Param("limit") int limit, @Param("seed") long seed);
 
     List<FeedRecord> selectOwnerList(@Param("authorId") Long authorId, @Param("query") FeedQuery query);
 

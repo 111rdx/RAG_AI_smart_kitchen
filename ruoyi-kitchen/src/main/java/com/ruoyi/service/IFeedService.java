@@ -12,11 +12,14 @@ public interface IFeedService
 {
     List<FeedResponse> listPublic(Long userId, FeedQuery query);
 
-    RecommendationPage<FeedResponse> listRecommended(Long userId, FeedQuery query, int pageNum, int pageSize);
+    RecommendationPage<FeedResponse> listRecommended(Long userId, FeedQuery query, int pageNum, int pageSize,
+            String recommendationRequestId, Integer cursor);
 
     List<FeedResponse> listFollowing(Long userId, FeedQuery query);
 
     List<FeedResponse> listFavorites(Long userId, FeedQuery query);
+
+    List<FeedResponse> listLikes(Long userId, FeedQuery query);
 
     FeedResponse getPublic(Long userId, Long feedId);
 

@@ -96,6 +96,9 @@ recommendation:
   freshness-decay-days: 14
   max-page-size: 50
   max-consecutive-same-feature: 2
+  candidate-pool-size: 500
+  session-ttl-minutes: 15
+  exposure-exclusion-days: 7
   exposure-weight: 0.2
   click-weight: 1
   view-weight: 2
@@ -119,7 +122,7 @@ springdoc:
     - group: 'default'
       display-name: '测试模块'
       paths-to-match: '/**'
-      packages-to-scan: com.ruoyi.web.controller.tool,com.mashang.controller
+      packages-to-scan: com.ruoyi.web.controller.tool,com.ruoyi.controller,com.mashang.controller
 
 # 防盗链配置
 referer:

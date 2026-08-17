@@ -3,6 +3,7 @@ package com.ruoyi.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.ruoyi.domain.dto.RecipeQuery;
 import com.ruoyi.domain.entity.Recipe;
+import com.ruoyi.domain.vo.RecommendationCandidateRecord;
 import com.ruoyi.domain.vo.RecipeRecord;
 import com.ruoyi.domain.vo.RecipeReviewSummaryResponse;
 import org.apache.ibatis.annotations.Mapper;
@@ -18,7 +19,13 @@ public interface RecipeMapper extends BaseMapper<Recipe>
 
     RecipeRecord selectPublicById(Long recipeId);
 
-    List<RecipeRecord> selectPublicByIds(@Param("recipeIds") Collection<Long> recipeIds);
+    List<RecipeRecord> selectPublicByIds(@Param("userId") Long userId,
+            @Param("recipeIds") Collection<Long> recipeIds);
+
+    List<RecommendationCandidateRecord> selectRecommendationCandidates(@Param("userId") Long userId,
+            @Param("query") RecipeQuery query, @Param("categoryIds") Collection<Long> categoryIds,
+            @Param("topics") Collection<String> topics, @Param("channel") String channel,
+            @Param("limit") int limit, @Param("seed") long seed);
 
     List<RecipeRecord> selectFavoritePublicList(@Param("userId") Long userId, @Param("query") RecipeQuery query);
 

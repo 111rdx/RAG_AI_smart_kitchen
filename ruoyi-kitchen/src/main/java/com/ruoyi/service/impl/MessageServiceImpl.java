@@ -424,6 +424,7 @@ public class MessageServiceImpl implements IMessageService
     private Set<Long> uniqueMembers(List<Long> memberIds, Long excludedId)
     {
         Set<Long> result = new LinkedHashSet<>();
+        if (memberIds == null) return result;
         for (Long memberId : memberIds)
         {
             if (memberId == null) throw new ServiceException("成员ID不合法");

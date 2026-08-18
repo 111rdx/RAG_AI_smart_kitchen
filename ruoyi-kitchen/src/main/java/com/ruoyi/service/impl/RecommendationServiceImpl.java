@@ -21,6 +21,7 @@ import com.ruoyi.enums.recommendation.BehaviorSource;
 import com.ruoyi.enums.recommendation.BehaviorTargetType;
 import com.ruoyi.enums.recommendation.BehaviorType;
 import com.ruoyi.enums.recommendation.RecommendationRecallChannel;
+import com.ruoyi.mapper.BannerMapper;
 import com.ruoyi.mapper.ContentInteractionMapper;
 import com.ruoyi.mapper.FeedMapper;
 import com.ruoyi.mapper.RecommendationBehaviorMapper;
@@ -28,6 +29,7 @@ import com.ruoyi.mapper.RecipeMapper;
 import com.ruoyi.service.IRecommendationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,7 +58,6 @@ import java.util.regex.Pattern;
 /** 基于近期行为、有限候选召回、内容热度与新鲜度的在线推荐实现。 */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class RecommendationServiceImpl implements IRecommendationService
 {
     private static final String CATEGORY_PREFIX = "category:";
@@ -73,6 +74,31 @@ public class RecommendationServiceImpl implements IRecommendationService
     private final ObjectMapper objectMapper;
     private final RecommendationProperties properties;
     private final RedisCache redisCache;
+    private final BannerMapper bannerMapper;
+
+    @Autowired
+    public RecommendationServiceImpl(RecommendationBehaviorMapper behaviorMapper,
+            ContentInteractionMapper interactionMapper, RecipeMapper recipeMapper, FeedMapper feedMapper,
+            ObjectMapper objectMapper, RecommendationProperties properties, RedisCache redisCache,
+            BannerMapper bannerMapper)
+    {
+        this.behaviorMapper = behaviorMapper;
+        this.interactionMapper = interactionMapper;
+        this.recipeMapper = recipeMapper;
+        this.feedMapper = feedMapper;
+        this.objectMapper = objectMapper;
+        this.properties = properties;
+        this.redisCache = redisCache;
+        this.bannerMapper = bannerMapper;
+    }
+
+    /** 供不涉及轮播行为的纯推荐单元测试使用。 */
+    RecommendationServiceImpl(RecommendationBehaviorMapper behaviorMapper,
+            ContentInteractionMapper interactionMapper, RecipeMapper recipeMapper, FeedMapper feedMapper,
+            ObjectMapper objectMapper, RecommendationProperties properties, RedisCache redisCache)
+    {
+        this(behaviorMapper, interactionMapper, recipeMapper, feedMapper, objectMapper, properties, redisCache, null);
+    }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -81,6 +107,7 @@ public class RecommendationServiceImpl implements IRecommendationService
         for (RecommendationBehaviorRequest item : request.getBehaviors())
         {
             validateRequest(item);
+            validateBannerBehavior(item);
             RecommendationBehavior behavior = new RecommendationBehavior();
             behavior.setUserId(userId);
             behavior.setBehaviorType(item.getBehaviorType());
@@ -90,6 +117,7 @@ public class RecommendationServiceImpl implements IRecommendationService
             behavior.setKeyword(normalizeKeyword(item.getKeyword()));
             behavior.setCreateTime(LocalDateTime.now());
             behaviorMapper.insert(behavior);
+            increaseBannerCounter(item);
         }
     }
 
@@ -683,6 +711,39 @@ public class RecommendationServiceImpl implements IRecommendationService
         if (!search && normalizeKeyword(request.getKeyword()) != null)
         {
             throw new ServiceException("非搜索行为不能携带搜索词");
+        }
+    }
+
+    private void validateBannerBehavior(RecommendationBehaviorRequest request)
+    {
+        if (!BehaviorTargetType.BANNER.getValue().equals(request.getTargetType()))
+        {
+            return;
+        }
+        boolean exposure = BehaviorType.EXPOSURE.getValue().equals(request.getBehaviorType());
+        boolean click = BehaviorType.CLICK.getValue().equals(request.getBehaviorType());
+        if ((!exposure && !click) || !BehaviorSource.BANNER.getValue().equals(request.getSource()))
+        {
+            throw new ServiceException("轮播图只允许上报来源为轮播的曝光或点击行为");
+        }
+        if (bannerMapper == null || bannerMapper.selectById(request.getTargetId()) == null)
+        {
+            throw new ServiceException("轮播图不存在");
+        }
+    }
+
+    private void increaseBannerCounter(RecommendationBehaviorRequest request)
+    {
+        if (!BehaviorTargetType.BANNER.getValue().equals(request.getTargetType()))
+        {
+            return;
+        }
+        int updated = BehaviorType.EXPOSURE.getValue().equals(request.getBehaviorType())
+                ? bannerMapper.increaseShowCount(request.getTargetId(), 1)
+                : bannerMapper.increaseClickCount(request.getTargetId(), 1);
+        if (updated == 0)
+        {
+            throw new ServiceException("轮播图不存在");
         }
     }
 

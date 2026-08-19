@@ -67,14 +67,17 @@ public class FeedServiceImpl implements IFeedService
     }
 
     @Override
-    public RecommendationPage<FeedResponse> listRecommended(Long userId, FeedQuery query, int pageNum, int pageSize)
+    public RecommendationPage<FeedResponse> listRecommended(Long userId, FeedQuery query, int pageNum, int pageSize,
+            String recommendationRequestId, Integer cursor)
     {
-        RecommendationPage<Long> page = recommendationService.recommendFeedIds(userId, query, pageNum, pageSize);
+        RecommendationPage<Long> page = recommendationService.recommendFeedIds(userId, query, pageNum, pageSize,
+                recommendationRequestId, cursor);
         if (page.getRows().isEmpty())
         {
-            return new RecommendationPage<>(Collections.emptyList(), page.getTotal());
+            return new RecommendationPage<>(Collections.emptyList(), page.getTotal(), page.getRecommendationRequestId(),
+                    page.getNextCursor(), page.isHasMore());
         }
-        List<FeedResponse> responses = toResponses(feedMapper.selectPublicList(query), userId);
+        List<FeedResponse> responses = toResponses(feedMapper.selectPublicByIds(userId, page.getRows()), userId);
         Map<Long, FeedResponse> responseById = new HashMap<>();
         for (FeedResponse response : responses) responseById.put(response.getFeedId(), response);
         List<FeedResponse> ordered = new ArrayList<>();
@@ -83,7 +86,8 @@ public class FeedServiceImpl implements IFeedService
             FeedResponse response = responseById.get(feedId);
             if (response != null) ordered.add(response);
         }
-        return new RecommendationPage<>(ordered, page.getTotal());
+        return new RecommendationPage<>(ordered, page.getTotal(), page.getRecommendationRequestId(),
+                page.getNextCursor(), page.isHasMore());
     }
 
     @Override
@@ -96,6 +100,12 @@ public class FeedServiceImpl implements IFeedService
     public List<FeedResponse> listFavorites(Long userId, FeedQuery query)
     {
         return toResponses(feedMapper.selectFavoritePublicList(userId, query), userId);
+    }
+
+    @Override
+    public List<FeedResponse> listLikes(Long userId, FeedQuery query)
+    {
+        return toResponses(feedMapper.selectLikedPublicList(userId, query), userId);
     }
 
     @Override

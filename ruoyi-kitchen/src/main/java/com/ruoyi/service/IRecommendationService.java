@@ -14,9 +14,11 @@ public interface IRecommendationService
 
     void recordContentAction(Long userId, BehaviorTargetType targetType, Long targetId, BehaviorType behaviorType);
 
-    RecommendationPage<Long> recommendRecipeIds(Long userId, RecipeQuery query, int pageNum, int pageSize);
+    RecommendationPage<Long> recommendRecipeIds(Long userId, RecipeQuery query, int pageNum, int pageSize,
+            String recommendationRequestId, Integer cursor);
 
-    RecommendationPage<Long> recommendFeedIds(Long userId, FeedQuery query, int pageNum, int pageSize);
+    RecommendationPage<Long> recommendFeedIds(Long userId, FeedQuery query, int pageNum, int pageSize,
+            String recommendationRequestId, Integer cursor);
 
     int clearExpiredBehaviors();
 }

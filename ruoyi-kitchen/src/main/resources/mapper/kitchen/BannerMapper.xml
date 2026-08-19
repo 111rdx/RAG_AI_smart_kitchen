@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mapper.BannerMapper">
+    <resultMap id="BannerResponseMap" type="com.ruoyi.domain.vo.BannerResponse">
+        <id property="bannerId" column="banner_id"/>
+        <result property="title" column="title"/>
+        <result property="subtitle" column="subtitle"/>
+        <result property="imageUrl" column="image_url"/>
+        <result property="linkType" column="link_type"/>
+        <result property="linkTarget" column="link_target"/>
+        <result property="startTime" column="start_time"/>
+        <result property="endTime" column="end_time"/>
+        <result property="sortNo" column="sort_no"/>
+        <result property="status" column="status"/>
+        <result property="showCount" column="show_count"/>
+        <result property="clickCount" column="click_count"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <resultMap id="BannerEntityMap" type="com.ruoyi.domain.entity.Banner">
+        <id property="bannerId" column="banner_id"/>
+        <result property="title" column="title"/>
+        <result property="subtitle" column="subtitle"/>
+        <result property="imageUrl" column="image_url"/>
+        <result property="linkType" column="link_type"/>
+        <result property="linkTarget" column="link_target"/>
+        <result property="startTime" column="start_time"/>
+        <result property="endTime" column="end_time"/>
+        <result property="sortNo" column="sort_no"/>
+        <result property="status" column="status"/>
+        <result property="showCount" column="show_count"/>
+        <result property="clickCount" column="click_count"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <sql id="bannerColumns">
+        banner_id, title, subtitle, image_url, link_type, link_target, start_time, end_time, sort_no, status,
+        show_count, click_count, create_time, update_time
+    </sql>
+
+    <select id="selectAdminList" resultMap="BannerResponseMap">
+        SELECT <include refid="bannerColumns"/>
+        FROM ms_banner
+        ORDER BY sort_no, banner_id
+    </select>
+
+    <select id="selectAdminById" resultMap="BannerResponseMap">
+        SELECT <include refid="bannerColumns"/>
+        FROM ms_banner
+        WHERE banner_id = #{bannerId}
+    </select>
+
+    <select id="selectPublicList" resultMap="BannerResponseMap">
+        SELECT <include refid="bannerColumns"/>
+        FROM ms_banner
+        WHERE status = '0'
+          AND start_time &lt;= #{currentTime}
+          AND end_time &gt;= #{currentTime}
+        ORDER BY sort_no, banner_id
+    </select>
+
+    <select id="selectAllForUpdate" resultMap="BannerEntityMap">
+        SELECT <include refid="bannerColumns"/>
+        FROM ms_banner
+        ORDER BY sort_no, banner_id
+        FOR UPDATE
+    </select>
+
+    <update id="updateSortNo">
+        UPDATE ms_banner SET sort_no = #{sortNo} WHERE banner_id = #{bannerId}
+    </update>
+
+    <update id="increaseShowCount">
+        UPDATE ms_banner
+        SET show_count = show_count + #{count}
+        WHERE banner_id = #{bannerId}
+    </update>
+
+    <update id="increaseClickCount">
+        UPDATE ms_banner
+        SET click_count = click_count + #{count}
+        WHERE banner_id = #{bannerId}
+    </update>
+</mapper>

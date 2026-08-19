@@ -26,6 +26,19 @@
         <result property="updateTime" column="update_time"/>
     </resultMap>
 
+    <resultMap id="RecommendationCandidateMap" type="com.ruoyi.domain.vo.RecommendationCandidateRecord">
+        <id property="targetId" column="target_id"/>
+        <result property="authorId" column="author_id"/>
+        <result property="categoryId" column="category_id"/>
+        <result property="labelsJson" column="labels_json"/>
+        <result property="searchText" column="search_text"/>
+        <result property="publishedTime" column="published_time"/>
+        <result property="likeCount" column="like_count"/>
+        <result property="favoriteCount" column="favorite_count"/>
+        <result property="commentCount" column="comment_count"/>
+        <result property="viewCount" column="view_count"/>
+    </resultMap>
+
     <sql id="feedColumns">
         f.feed_id, f.author_id, f.recipe_id, f.content, f.media_json, f.topics_json, f.location, f.visibility,
         f.audit_status, f.reject_reason, f.like_count, f.comment_count, f.published_time, f.create_time, f.update_time,
@@ -48,6 +61,41 @@
         </if>
         <if test="query.auditStatus != null and query.auditStatus != ''">AND f.audit_status = #{query.auditStatus}</if>
         <if test="query.visibility != null and query.visibility != ''">AND f.visibility = #{query.visibility}</if>
+    </sql>
+
+    <sql id="recommendationVisibilityConditions">
+        AND u.status = '0' AND u.del_flag = '0'
+        AND NOT EXISTS (
+            SELECT 1 FROM ms_user_blacklist blacklist
+            WHERE (blacklist.user_id = #{userId} AND blacklist.blocked_user_id = f.author_id)
+               OR (blacklist.user_id = f.author_id AND blacklist.blocked_user_id = #{userId})
+        )
+        AND NOT EXISTS (
+            SELECT 1 FROM ms_content_report report
+            WHERE report.reporter_id = #{userId} AND report.target_type = '1' AND report.target_id = f.feed_id
+        )
+    </sql>
+
+    <sql id="personalizedCandidateCondition">
+        <choose>
+            <when test="(categoryIds != null and !categoryIds.isEmpty()) or (topics != null and !topics.isEmpty())">
+                AND (
+                    <if test="categoryIds != null and !categoryIds.isEmpty()">
+                        r.category_id IN
+                        <foreach collection="categoryIds" item="categoryId" open="(" separator="," close=")">
+                            #{categoryId}
+                        </foreach>
+                    </if>
+                    <if test="categoryIds != null and !categoryIds.isEmpty() and topics != null and !topics.isEmpty()">OR</if>
+                    <if test="topics != null and !topics.isEmpty()">
+                        <foreach collection="topics" item="topic" open="(" separator=" OR " close=")">
+                            JSON_CONTAINS(COALESCE(f.topics_json, JSON_ARRAY()), JSON_QUOTE(#{topic}))
+                        </foreach>
+                    </if>
+                )
+            </when>
+            <otherwise>AND 1 = 0</otherwise>
+        </choose>
     </sql>
 
     <select id="selectPublicList" resultMap="FeedRecordMap">
@@ -78,6 +126,16 @@
         ORDER BY i.create_time DESC, f.feed_id DESC
     </select>
 
+    <select id="selectLikedPublicList" resultMap="FeedRecordMap">
+        SELECT <include refid="feedColumns"/> FROM ms_content_interaction i
+        INNER JOIN ms_feed f ON f.feed_id = i.target_id
+        <include refid="feedJoins"/>
+        WHERE i.user_id = #{userId} AND i.target_type = '1' AND i.action_type = '0'
+          AND f.del_flag = '0' AND f.audit_status = '1' AND f.visibility = '0'
+        <include refid="queryConditions"/>
+        ORDER BY i.create_time DESC, f.feed_id DESC
+    </select>
+
     <select id="selectPublicById" resultMap="FeedRecordMap">
         SELECT <include refid="feedColumns"/> FROM ms_feed f
         <include refid="feedJoins"/>
@@ -88,10 +146,40 @@
         SELECT <include refid="feedColumns"/> FROM ms_feed f
         <include refid="feedJoins"/>
         WHERE f.del_flag = '0' AND f.audit_status = '1' AND f.visibility = '0'
+        <include refid="recommendationVisibilityConditions"/>
         <if test="feedIds != null and !feedIds.isEmpty()">
             AND f.feed_id IN
             <foreach collection="feedIds" item="feedId" open="(" separator="," close=")">#{feedId}</foreach>
         </if>
+    </select>
+
+    <select id="selectRecommendationCandidates" resultMap="RecommendationCandidateMap">
+        SELECT f.feed_id AS target_id, f.author_id, r.category_id, f.topics_json AS labels_json,
+               CONCAT_WS(' ', f.content, f.topics_json, r.title) AS search_text, f.published_time,
+               f.like_count, 0 AS favorite_count, f.comment_count, 0 AS view_count
+        FROM ms_feed f
+        <include refid="feedJoins"/>
+        WHERE f.del_flag = '0' AND f.audit_status = '1' AND f.visibility = '0'
+        <include refid="recommendationVisibilityConditions"/>
+        <include refid="queryConditions"/>
+        <if test="channel == 'PERSONALIZED'">
+            <include refid="personalizedCandidateCondition"/>
+        </if>
+        <choose>
+            <when test="channel == 'POPULAR'">
+                ORDER BY (f.like_count * 2 + f.comment_count) DESC, f.published_time DESC, f.feed_id DESC
+            </when>
+            <when test="channel == 'FRESH'">
+                ORDER BY f.published_time DESC, f.feed_id DESC
+            </when>
+            <when test="channel == 'EXPLORE'">
+                ORDER BY CRC32(CONCAT(f.feed_id, ':', #{seed})), f.feed_id DESC
+            </when>
+            <otherwise>
+                ORDER BY (f.like_count * 2 + f.comment_count) DESC, f.published_time DESC, f.feed_id DESC
+            </otherwise>
+        </choose>
+        LIMIT #{limit}
     </select>
 
     <select id="selectOwnerList" resultMap="FeedRecordMap">

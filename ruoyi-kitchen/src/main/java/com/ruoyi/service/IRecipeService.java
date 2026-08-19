@@ -14,7 +14,8 @@ public interface IRecipeService
 {
     List<RecipeResponse> listPublic(Long userId, RecipeQuery query);
 
-    RecommendationPage<RecipeResponse> listRecommended(Long userId, RecipeQuery query, int pageNum, int pageSize);
+    RecommendationPage<RecipeResponse> listRecommended(Long userId, RecipeQuery query, int pageNum, int pageSize,
+            String recommendationRequestId, Integer cursor);
 
     RecipeResponse getPublic(Long userId, Long recipeId);
 

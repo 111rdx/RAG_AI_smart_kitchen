@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mapper.DashboardMapper">
+    <resultMap id="DashboardSummaryMap" type="com.ruoyi.domain.vo.DashboardSummary">
+        <result property="cumulativeUserCount" column="cumulative_user_count"/>
+        <result property="recipeCount" column="recipe_count"/>
+        <result property="todayConversationCount" column="today_conversation_count"/>
+        <result property="todayRecognitionCount" column="today_recognition_count"/>
+    </resultMap>
+
+    <resultMap id="DashboardTrendMap" type="com.ruoyi.domain.vo.DashboardTrendItem">
+        <result property="date" column="metric_date"/>
+        <result property="conversationCount" column="conversation_count"/>
+        <result property="recognitionCount" column="recognition_count"/>
+    </resultMap>
+
+    <resultMap id="DashboardUserStatusMap" type="com.ruoyi.domain.vo.DashboardUserStatusDistribution">
+        <result property="normalCount" column="normal_count"/>
+        <result property="mutedCount" column="muted_count"/>
+        <result property="bannedCount" column="banned_count"/>
+    </resultMap>
+
+    <resultMap id="DashboardPendingMap" type="com.ruoyi.domain.vo.DashboardPendingItems">
+        <result property="recipeReviewCount" column="recipe_review_count"/>
+        <result property="feedReviewCount" column="feed_review_count"/>
+        <result property="reportCount" column="report_count"/>
+        <result property="feedbackCount" column="feedback_count"/>
+    </resultMap>
+
+    <resultMap id="DashboardHotRecipeMap" type="com.ruoyi.domain.vo.DashboardHotRecipe">
+        <id property="recipeId" column="recipe_id"/>
+        <result property="title" column="title"/>
+        <result property="likeCount" column="like_count"/>
+    </resultMap>
+
+    <select id="selectSummary" resultMap="DashboardSummaryMap">
+        SELECT (SELECT COUNT(*) FROM ms_user WHERE del_flag = '0') AS cumulative_user_count,
+               (SELECT COUNT(*) FROM ms_recipe WHERE del_flag = '0') AS recipe_count,
+               (SELECT COUNT(*) FROM ai_chat_log
+                 WHERE create_time &gt;= #{dayBegin} AND create_time &lt; #{dayEnd}) AS today_conversation_count,
+               (SELECT COUNT(*) FROM food_recognition
+                 WHERE create_time &gt;= #{dayBegin} AND create_time &lt; #{dayEnd}) AS today_recognition_count
+    </select>
+
+    <select id="selectTrend" resultMap="DashboardTrendMap">
+        SELECT metric_date,
+               SUM(conversation_count) AS conversation_count,
+               SUM(recognition_count) AS recognition_count
+        FROM (
+            SELECT DATE(create_time) AS metric_date, COUNT(*) AS conversation_count, 0 AS recognition_count
+            FROM ai_chat_log
+            WHERE create_time &gt;= #{beginTime} AND create_time &lt; #{endTime}
+            GROUP BY DATE(create_time)
+            UNION ALL
+            SELECT DATE(create_time) AS metric_date, 0 AS conversation_count, COUNT(*) AS recognition_count
+            FROM food_recognition
+            WHERE create_time &gt;= #{beginTime} AND create_time &lt; #{endTime}
+            GROUP BY DATE(create_time)
+        ) metric
+        GROUP BY metric_date
+        ORDER BY metric_date
+    </select>
+
+    <select id="selectUserStatusDistribution" resultMap="DashboardUserStatusMap">
+        SELECT COALESCE(SUM(status = '0'), 0) AS normal_count,
+               COALESCE(SUM(status = '1'), 0) AS muted_count,
+               COALESCE(SUM(status = '2'), 0) AS banned_count
+        FROM ms_user
+        WHERE del_flag = '0'
+    </select>
+
+    <select id="selectPendingItems" resultMap="DashboardPendingMap">
+        SELECT (SELECT COUNT(*) FROM ms_recipe WHERE del_flag = '0' AND audit_status = '1') AS recipe_review_count,
+               (SELECT COUNT(*) FROM ms_feed WHERE del_flag = '0' AND audit_status = '0') AS feed_review_count,
+               (SELECT COUNT(*) FROM ms_content_report WHERE status = '0') AS report_count,
+               (SELECT COUNT(*) FROM ms_feedback WHERE del_flag = '0' AND status = '0') AS feedback_count
+    </select>
+
+    <select id="selectHotRecipes" resultMap="DashboardHotRecipeMap">
+        SELECT recipe_id, title, like_count
+        FROM ms_recipe
+        WHERE del_flag = '0' AND audit_status = '2' AND publish_status = '1'
+        ORDER BY like_count DESC, recipe_id DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

@@ -1,15 +1,16 @@
 package com.mashang.controller;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mashang.domain.create.MsSignCreate;
 import com.mashang.domain.entity.MsSign;
+import com.mashang.domain.vo.MsSignHomeVo;
 import com.mashang.domain.vo.MsSignVo;
 import com.mashang.mapping.MsSignMapping;
 import com.mashang.service.IMsSignService;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.R;
-import com.ruoyi.common.core.page.PageQuery;
 import com.ruoyi.common.core.page.TableDataInfo;
+import com.ruoyi.common.utils.DateUtils;
 import com.ruoyi.common.utils.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,12 +31,17 @@ public class MsSignUserController extends BaseController {
 
     @Operation(summary = "打卡首页(用户端)", description = "首页展示打卡参数")
     @GetMapping("/userList")
-    public TableDataInfo<MsSignVo> userList(PageQuery pageQuery) {
-        //首页参数
-        LambdaQueryWrapper<MsSign> lqw = new LambdaQueryWrapper<>();
-        //根据创建时间倒序排列（Desc倒序，Asc正序）
-        lqw.orderByDesc(MsSign::getCreateTime);
-        return null;
+    public R<MsSignHomeVo> userList(@Validated Long userId) {
+        Page<MsSignVo> page = msSignService.page(userId);
+        Integer monthSignDay = msSignService.getMonthSignDay(userId);
+        Integer continueSignDay = msSignService.getContinueSignDay(userId);
+
+        MsSignHomeVo homeVo = new MsSignHomeVo();
+        homeVo.setRecords(page.getRecords());
+        homeVo.setMonthSignDay(monthSignDay);
+        homeVo.setContinueSignDay(continueSignDay);
+
+        return R.ok(homeVo);
     }
 
     @Operation(summary = "新增打卡",description = "打卡签到")
@@ -47,8 +53,17 @@ public class MsSignUserController extends BaseController {
         create.setUpdateBy(SecurityUtils.getUsername());
         //获取创建时间
         long milliTs = System.currentTimeMillis();
+        Date fullDate = new Date(milliTs);
+
+// 日期部分：把时分秒清零
+        Date dateOnly = DateUtils.parseDate(DateUtils.parseDateToStr("yyyy-MM-dd", fullDate));
+// 时间部分：拼1970‑01‑01 + 当前时分秒
+        String timeStr = DateUtils.parseDateToStr("HH:mm:ss", fullDate);
+        Date timeOnly = DateUtils.parseDate("1970-01-01 " + timeStr);
         create.setCreateTime(new Date(milliTs));
         create.setUpdateTime(new Date(milliTs));
+        create.setSignDate(dateOnly);
+        create.setSignTime(timeOnly);
         return msSignService.save(create) ? R.ok() : R.fail();
     }
 }

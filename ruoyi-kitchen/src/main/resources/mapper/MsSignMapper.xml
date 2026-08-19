@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.mashang.mapper.MsSignMapper">
+<select id="page" resultType="MsSignVo">
+    SELECT
+        t1.sign_date,
+        t1.sign_time,
+        t1.sign_text,
+        t1.continuous_days,
+        t2.title,
+        t2.cover_url
+    FROM
+        ms_sign AS t1
+            LEFT JOIN ms_recipe AS t2 ON t1.recipe_id = t2.recipe_id
+        ${ew.customSqlSegment}
+</select>
+</mapper>

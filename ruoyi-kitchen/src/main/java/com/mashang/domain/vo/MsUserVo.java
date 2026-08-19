@@ -28,7 +28,6 @@ public class MsUserVo {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private Date createTime;
 
-
     @Schema(description = "封禁状态")
-    private String handleResult;
+    private String status;
 }

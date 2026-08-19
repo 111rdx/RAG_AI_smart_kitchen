@@ -19,9 +19,6 @@ public class MsSignVo {
     @Schema(description = "打卡备注")
     private String signText;
 
-    @Schema(description = "连续打卡次数")
-    private Long continuousDays;
-
 
     @Schema(description = "菜谱标题")
     private String title;

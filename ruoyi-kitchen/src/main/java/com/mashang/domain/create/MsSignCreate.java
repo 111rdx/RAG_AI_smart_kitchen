@@ -5,6 +5,10 @@ import lombok.Data;
 
 @Data
 public class MsSignCreate {
+
+    @Schema(description = "用户Id")
+    private String userId;
+
     @Schema(description = "菜谱Id")
     private Long recipeId;
 

@@ -14,6 +14,10 @@ public class MsUserRegisterDto {
     @NotBlank(message = "验证码不能为空")
     private String code;
 
+    @NotBlank(message = "账号不能为空")
+    @Size(max = 30,message = "账号长度不能超过30")
+    private String userName;
+
     @NotBlank(message = "昵称不能为空")
     @Size(max = 30,message = "昵称长度不能超过30")
     private String nickName;

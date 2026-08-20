@@ -24,6 +24,7 @@ import com.ruoyi.framework.web.service.TokenService;
 @Component
 public class JwtAuthenticationTokenFilter extends OncePerRequestFilter
 {
+
     @Autowired
     private TokenService tokenService;
 
@@ -31,6 +32,13 @@ public class JwtAuthenticationTokenFilter extends OncePerRequestFilter
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException
     {
+        String uri = request.getRequestURI();
+        // app接口直接跳过原生token解析
+        if(uri.startsWith("/msUserUser/") || uri.startsWith("/msSignUser/")){
+            chain.doFilter(request, response);
+            return;
+        }
+
         LoginUser loginUser = tokenService.getLoginUser(request);
         if (StringUtils.isNotNull(loginUser) && StringUtils.isNull(SecurityUtils.getAuthentication()))
         {

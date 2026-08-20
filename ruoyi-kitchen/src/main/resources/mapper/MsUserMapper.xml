@@ -3,7 +3,7 @@
         PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.mashang.mapper.MsUserMapper">
-        <select id="selectByPhone" resultType="MsUser">
+        <select id="selectByPhone" resultType="SysUser">
             SELECT
                 user_id,
                 phonenumber,
@@ -11,12 +11,12 @@
                 nick_name,
                 avatar,
                 status
-            FROM ms_user
+            FROM sys_user
             WHERE phonenumber = #{phonenumber}
         </select>
 
         <insert id="insert" useGeneratedKeys="true" keyProperty="userId">
-            INSERT INTO ms_user(phonenumber, password, nick_name, avatar, status, create_time ,update_time)
-            VALUES (#{phonenumber}, #{password}, #{nickName}, #{avatar}, #{status}, #{createTime} , #{updateTime})
+            INSERT INTO sys_user(phonenumber, password, user_name,nick_name, avatar, status, create_time ,update_time)
+            VALUES (#{phonenumber}, #{password},#{userName}, #{nickName}, #{avatar}, #{status}, #{createTime} , #{updateTime})
         </insert>
 </mapper>

@@ -1,9 +1,11 @@
 package com.ruoyi.system.service.impl;
 
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.List;
+import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
+
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import jakarta.validation.Validator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -597,5 +599,55 @@ public class SysUserServiceImpl implements ISysUserService
         {
             eventPublisher.publishEvent(new SysUserChangedEvent(userId));
         }
+    }
+
+    @Override
+    public boolean saveBatch(Collection<SysUser> entityList, int batchSize) {
+        return false;
+    }
+
+    @Override
+    public boolean saveOrUpdateBatch(Collection<SysUser> entityList, int batchSize) {
+        return false;
+    }
+
+    @Override
+    public boolean updateBatchById(Collection<SysUser> entityList, int batchSize) {
+        return false;
+    }
+
+    @Override
+    public boolean saveOrUpdate(SysUser entity) {
+        return false;
+    }
+
+    @Override
+    public SysUser getOne(Wrapper<SysUser> queryWrapper, boolean throwEx) {
+        return null;
+    }
+
+    @Override
+    public Optional<SysUser> getOneOpt(Wrapper<SysUser> queryWrapper, boolean throwEx) {
+        return Optional.empty();
+    }
+
+    @Override
+    public Map<String, Object> getMap(Wrapper<SysUser> queryWrapper) {
+        return Map.of();
+    }
+
+    @Override
+    public <V> V getObj(Wrapper<SysUser> queryWrapper, Function<? super Object, V> mapper) {
+        return null;
+    }
+
+    @Override
+    public BaseMapper<SysUser> getBaseMapper() {
+        return null;
+    }
+
+    @Override
+    public Class<SysUser> getEntityClass() {
+        return null;
     }
 }

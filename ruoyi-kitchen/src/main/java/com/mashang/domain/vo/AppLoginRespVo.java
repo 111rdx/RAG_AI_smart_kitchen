@@ -12,4 +12,6 @@ public class AppLoginRespVo {
 
     private String nickName;
 
+    private String username;
+
 }

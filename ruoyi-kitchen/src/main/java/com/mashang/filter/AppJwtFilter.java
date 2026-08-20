@@ -20,7 +20,7 @@ public class AppJwtFilter extends OncePerRequestFilter {
     @Resource
     private AppTokenService appTokenService;
 
-    public static final String APP_HEADER = "App-Authorization";
+    public static final String APP_HEADER = "Authorization";
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,

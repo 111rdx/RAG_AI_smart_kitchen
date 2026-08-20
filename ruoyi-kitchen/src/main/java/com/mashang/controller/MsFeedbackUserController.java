@@ -9,6 +9,7 @@ import com.mashang.domain.vo.FeedbackStatVo;
 import com.mashang.domain.vo.MsFeedbackVo;
 import com.mashang.mapping.MsFeedbackMapping;
 import com.mashang.service.IMsFeedbackService;
+import com.mashang.service.utils.AppSecurityUtils;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.core.domain.R;
@@ -41,13 +42,13 @@ public class MsFeedbackUserController extends BaseController {
 
     @Operation(summary = "反馈首页", description = "首页展示反馈参数")
     @GetMapping("/list")
-    public TableDataInfo list(PageQuery pageQuery, String status) {
+    public TableDataInfo list(String status) {
         //首页参数
         LambdaQueryWrapper<MsFeedback> lqw = new LambdaQueryWrapper<>();
         lqw.like(StringUtils.isNotEmpty(status), MsFeedback::getStatus, status);
         //根据创建时间倒序排列（Desc倒序，Asc正序）
         lqw.orderByDesc(MsFeedback::getCreateTime);
-        Page<MsFeedback> page = msFeedbackService.page(new Page<>(pageQuery.getPageNum(), pageQuery.getPageSize()), lqw);
+        Page<MsFeedback> page = msFeedbackService.page(new Page<>(1, 1000), lqw);
         Page<MsFeedbackVo> result = MsFeedbackMapping.INSTANCE.topage(page);
         return getDataTable(result.getRecords(), result.getTotal());
     }
@@ -78,10 +79,12 @@ public class MsFeedbackUserController extends BaseController {
     @PostMapping("/create")
     public R create(@RequestBody @Validated MsFeedbackCreate msFeedbackCreate) {
         MsFeedback create = MsFeedbackMapping.INSTANCE.toCreate(msFeedbackCreate);
+        String nickName = AppSecurityUtils.getAppLoginUser().getNickName();
         //获取创建人
-        create.setUserId(1L);
-        create.setCreateBy(SecurityUtils.getUsername());
-        create.setUpdateBy(SecurityUtils.getUsername());
+        create.setUserId(AppSecurityUtils.getAppUserId());
+        create.setCreateBy(nickName);
+        create.setUpdateBy(nickName);
+        create.setUserName(nickName);
         //新增自动填充编号 时间串 yyyyMMddHHmmss + 4位随机数字
         String dateStr = DateUtils.dateTimeNow(DateUtils.YYYYMMDDHHMMSS);
         String randomNum = RandomStringUtils.insecure().nextNumeric(4);

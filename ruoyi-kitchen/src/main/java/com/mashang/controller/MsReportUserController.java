@@ -8,6 +8,7 @@ import com.mashang.domain.vo.MsReportUserDetail;
 import com.mashang.domain.vo.MsReportUserVo;
 import com.mashang.mapping.MsReportMapping;
 import com.mashang.service.IMsReportService;
+import com.mashang.service.utils.AppSecurityUtils;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.R;
 import com.ruoyi.common.core.page.PageQuery;
@@ -58,8 +59,8 @@ public class MsReportUserController extends BaseController {
     public R<MsReportCreate> create(@RequestBody @Validated MsReportCreate msReportCreate) {
         MsReport create = MsReportMapping.INSTANCE.toCreate(msReportCreate);
         //获取创建人
-        create.setCreateBy(SecurityUtils.getUsername());
-        create.setUpdateBy(SecurityUtils.getUsername());
+        create.setCreateBy(AppSecurityUtils.getAppLoginUser().getNickName());
+        create.setUpdateBy(AppSecurityUtils.getAppLoginUser().getNickName());
         //新增自动填充编号 时间串 yyyyMMddHHmmss + 4位随机数字
         String dateStr = DateUtils.dateTimeNow(DateUtils.YYYYMMDDHHMMSS);
         String randomNum = RandomStringUtils.insecure().nextNumeric(4);

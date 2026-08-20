@@ -21,7 +21,11 @@ public class AppSecurityConfig {
     @Order(1)
     public SecurityFilterChain appSecurityFilterChain(HttpSecurity http) throws Exception {
         http
-                .securityMatcher("/msUserUser/**")
+                .securityMatcher("/msUserUser/**","/msSignUser/**","/msFeedbackUser/**",
+                        "/kitchen/banners/**","/kitchen/users/**","/kitchen/reports/**",
+                        "/kitchen/conversations/**","/kitchen/feeds/**","/kitchen/groups/**",
+                        "/kitchen/notifications/**","/kitchen/notification-preferences/**",
+                        "/kitchen/recipes/**","/kitchen/recommendations/**","/kitchen/blacklist/**")
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth

@@ -18,6 +18,9 @@ import com.mashang.service.utils.AppSecurityUtils;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.core.domain.R;
+import com.ruoyi.common.core.domain.entity.SysUser;
+import com.ruoyi.common.utils.file.FileUploadUtils;
+import com.ruoyi.system.service.ISysUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -28,6 +31,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @RestController
 @RequestMapping("/msUserUser")
@@ -35,7 +42,7 @@ import org.springframework.web.bind.annotation.*;
 public class MsUserUserController extends BaseController {
 
     @Autowired
-    private IMsUserService msUserService;
+    private ISysUserService sysUserService;
 
     private final RedisTemplate<String,String> redisTemplate;
 
@@ -53,7 +60,7 @@ public class MsUserUserController extends BaseController {
     @Operation(summary = "用户首页(用户端)", description = "首页展示用户参数")
     @GetMapping("/userList")
     public R<MsUserUserVo> userDetails(@RequestParam @Validated Long userId) {
-        MsUser user = msUserService.getById(userId);
+        SysUser user = sysUserService.selectUserById(userId);
         MsUserUserVo vo = MsUserMapping.INSTANCE.toUserVo(user);
         return R.ok(vo);
     }
@@ -73,6 +80,9 @@ public class MsUserUserController extends BaseController {
 
         String token = appTokenService.createToken(loginUser);
 
+        //=====必须增加这一行，把用户对象写入redis====
+        appTokenService.setLoginUser(loginUser,token);
+
         AppLoginRespVo resp = new AppLoginRespVo();
         resp.setToken(token);
         resp.setUserId(loginUser.getUserId());
@@ -88,6 +98,9 @@ public class MsUserUserController extends BaseController {
         AppLoginUser loginUser = msUserAuthService.loginByCode(dto);
 
         String token = appTokenService.createToken(loginUser);
+
+        //=====必须增加这一行，把用户对象写入redis====
+        appTokenService.setLoginUser(loginUser,token);
 
         AppLoginRespVo resp = new AppLoginRespVo();
         resp.setToken(token);
@@ -105,9 +118,13 @@ public class MsUserUserController extends BaseController {
 
         String token = appTokenService.createToken(loginUser);
 
+        //=====必须增加这一行，把用户对象写入redis====
+        appTokenService.setLoginUser(loginUser,token);
+
         AppLoginRespVo resp = new AppLoginRespVo();
         resp.setToken(token);
         resp.setUserId(loginUser.getUserId());
+        resp.setUsername(loginUser.getUsername());
         resp.setPhone(loginUser.getPhone());
         resp.setNickName(loginUser.getNickName());
 
@@ -150,11 +167,33 @@ public class MsUserUserController extends BaseController {
             return AjaxResult.error(401, "未登录");
         }
 
-        MsUser user = msUserMapper.selectByPhone(AppSecurityUtils.getAppPhone());
+        SysUser user = msUserMapper.selectByPhone(AppSecurityUtils.getAppPhone());
 
         MsUserInfoVo vo = new MsUserInfoVo();
         BeanUtils.copyProperties(user, vo);
 
         return AjaxResult.success(vo);
+    }
+
+    @Operation(summary = "导入头像·",description = "用于用户上传头像")
+    @PostMapping("/batchImage")
+    public AjaxResult batchUploadImage(MultipartFile[] files) {
+        if (files == null || files.length == 0) {
+            return AjaxResult.error("请选择上传图片");
+        }
+        List<String> urlList = new ArrayList<>();
+        try {
+            for (MultipartFile file : files) {
+                // 上传子目录 image，图片存 profile/image/xxx.jpg
+                String filePath = FileUploadUtils.upload("image", file);
+                String fullUrl = "/profile" + filePath;
+                urlList.add(fullUrl);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return AjaxResult.error("部分图片上传失败：" + e.getMessage());
+        }
+        // 返回全部图片访问地址数组
+        return AjaxResult.success("上传成功", urlList);
     }
 }

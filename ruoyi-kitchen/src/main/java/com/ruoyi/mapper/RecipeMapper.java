@@ -6,6 +6,7 @@ import com.ruoyi.domain.entity.Recipe;
 import com.ruoyi.domain.vo.RecommendationCandidateRecord;
 import com.ruoyi.domain.vo.RecipeRecord;
 import com.ruoyi.domain.vo.RecipeReviewSummaryResponse;
+import com.ruoyi.domain.vo.RecipeSearchIndexRecord;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -15,7 +16,7 @@ import java.util.Collection;
 @Mapper
 public interface RecipeMapper extends BaseMapper<Recipe>
 {
-    List<RecipeRecord> selectPublicList(@Param("query") RecipeQuery query);
+    List<RecipeRecord> selectPublicList(@Param("userId") Long userId, @Param("query") RecipeQuery query);
 
     RecipeRecord selectPublicById(Long recipeId);
 
@@ -54,4 +55,19 @@ public interface RecipeMapper extends BaseMapper<Recipe>
     int decreaseCommentCount(@Param("recipeId") Long recipeId, @Param("count") int count);
 
     RecipeReviewSummaryResponse selectReviewSummary();
+
+    RecipeSearchIndexRecord selectSearchIndexById(Long recipeId);
+
+    List<RecipeSearchIndexRecord> selectSearchableIndexBatch(@Param("afterId") Long afterId,
+            @Param("limit") int limit);
+
+    List<Long> selectIdsByAuthorId(@Param("authorId") Long authorId, @Param("afterId") Long afterId,
+            @Param("limit") int limit);
+
+    List<Long> selectIdsByCategoryId(@Param("categoryId") Long categoryId, @Param("afterId") Long afterId,
+            @Param("limit") int limit);
+
+    List<Long> selectBlockedAuthorIds(Long userId);
+
+    List<Long> selectReportedRecipeIds(Long userId);
 }

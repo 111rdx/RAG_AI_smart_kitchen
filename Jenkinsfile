@@ -4,17 +4,13 @@ pipeline {
         jdk 'jdk17'
     }
     environment {
-        APP_NAME = 'server-396'
         APP_PORT = 11396
-        REDIS_NAME = 'redis-server'  // Redis容器
-        REDIS_HOST = 'redis-server'  // Docker网络中的Redis服务名
-        REDIS_CONTAINER_PORT = 6379  // Redis容器内部端口
     }
     stages {
         stage('build') {
             steps {
                 script {
-                    sh 'mvn clean package -DskipTests=true'
+                    sh 'mvn clean test'
                 }
             }
         }
@@ -22,32 +18,18 @@ pipeline {
         stage('deploy') {
             steps {
                 script {
-                    sh 'docker network create app-network || true'
-
-                    sh 'docker stop $APP_NAME || true'
-                    sh 'docker rm $APP_NAME || true'
-
-                    // 移除旧版本镜像
-                    sh 'docker rmi $APP_NAME || true'
-
-                    // 清理所有悬空镜像（<none>:<none>）
-                    sh 'docker images -f "dangling=true" -q | xargs -r docker rmi'
-
-                    sh 'docker build -t $APP_NAME .'
-
-                    // 应用容器内部使用Redis的6379端口通信
-                    sh """
-                        docker run -d --name $APP_NAME \
-                        --network app-network \
-                        -p 0.0.0.0:$APP_PORT:$APP_PORT \
-                        -e SPRING_REDIS_HOST=$REDIS_HOST \
-                        -e SPRING_REDIS_PORT=$REDIS_CONTAINER_PORT \
-                        -e SPRING_PROFILES_ACTIVE=prod \
-                        --restart=always \
-                        -v /usr/local/docker/upload-data:/home/ruoyi/pro396/uploadPath \
-                        $APP_NAME \
-                        --server.port=$APP_PORT
-                    """
+                    withCredentials([
+                        string(credentialsId: 'server-396-mysql-url', variable: 'MYSQL_URL'),
+                        usernamePassword(credentialsId: 'server-396-mysql', usernameVariable: 'MYSQL_USERNAME', passwordVariable: 'MYSQL_PASSWORD'),
+                        usernamePassword(credentialsId: 'server-396-rabbitmq', usernameVariable: 'RABBITMQ_USERNAME', passwordVariable: 'RABBITMQ_PASSWORD'),
+                        string(credentialsId: 'server-396-elasticsearch-password', variable: 'ELASTICSEARCH_PASSWORD')
+                    ]) {
+                        sh '''
+                            docker compose -f compose.yml -f compose.prod.yml up -d --build redis rabbitmq elasticsearch
+                            docker compose -f compose.yml -f compose.prod.yml up -d --build app
+                            docker compose -f compose.yml -f compose.prod.yml ps
+                        '''
+                    }
                 }
             }
         }

@@ -4,10 +4,12 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mashang.domain.create.MsReportCreate;
 import com.mashang.domain.entity.MsReport;
+import com.mashang.domain.entity.MsUser;
 import com.mashang.domain.query.MsReportQuery;
 import com.mashang.domain.vo.*;
 import com.mashang.mapping.MsReportMapping;
 import com.mashang.service.IMsReportService;
+import com.mashang.service.IMsUserService;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.core.domain.R;
@@ -32,6 +34,9 @@ public class MsReportController extends BaseController {
 
     @Autowired
     private IMsReportService msReportService;
+
+    @Autowired
+    private IMsUserService msUserService;
 
 
     @Operation(summary = "举报首页(管理端)", description = "首页展示举报参数")
@@ -78,6 +83,14 @@ public class MsReportController extends BaseController {
                                   @RequestParam @Validated String handleRemark,
                                   @RequestParam @Validated String handleLimit) {
         MsReport processing = msReportService.getById(reportId);
+        MsUser msUser = msUserService.getById(processing.getTargetUserId());
+        if(handleResult.equals("3")){
+            msUser.setStatus("1");
+        }
+        if(handleResult.equals("4")){
+            msUser.setStatus("2");
+        }
+        boolean b = msUserService.updateById(msUser);
         processing.setHandleResult(handleResult);
         processing.setHandleRemark(handleRemark);
         processing.setHandleLimit(handleLimit);

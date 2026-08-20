@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.mapper.SearchIndexOutboxMapper">
+    <insert id="upsert">
+        INSERT INTO ms_search_index_outbox
+            (aggregate_type, aggregate_id, event_version, attempt_count, next_retry_time, create_time, update_time)
+        VALUES
+            (#{aggregateType}, #{aggregateId}, 1, 0, NOW(), NOW(), NOW())
+        ON DUPLICATE KEY UPDATE
+            event_version = event_version + 1,
+            attempt_count = 0,
+            next_retry_time = NOW(),
+            last_error = NULL,
+            update_time = NOW()
+    </insert>
+
+    <select id="selectReady" resultType="com.ruoyi.domain.entity.SearchIndexOutbox">
+        SELECT aggregate_type, aggregate_id, event_version, attempt_count, next_retry_time, last_error,
+               create_time, update_time
+        FROM ms_search_index_outbox
+        WHERE next_retry_time &lt;= #{now}
+        ORDER BY update_time, aggregate_type, aggregate_id
+        LIMIT #{limit}
+    </select>
+
+    <delete id="deleteConfirmed">
+        DELETE FROM ms_search_index_outbox
+        WHERE aggregate_type = #{aggregateType}
+          AND aggregate_id = #{aggregateId}
+          AND event_version = #{eventVersion}
+    </delete>
+
+    <update id="markFailure">
+        UPDATE ms_search_index_outbox
+        SET attempt_count = attempt_count + 1,
+            next_retry_time = #{nextRetryTime},
+            last_error = #{lastError},
+            update_time = NOW()
+        WHERE aggregate_type = #{aggregateType}
+          AND aggregate_id = #{aggregateId}
+          AND event_version = #{eventVersion}
+    </update>
+
+    <select id="countPending" resultType="long">
+        SELECT COUNT(*) FROM ms_search_index_outbox
+    </select>
+</mapper>

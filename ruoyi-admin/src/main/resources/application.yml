@@ -46,6 +46,27 @@ user:
 
 # Spring配置
 spring:
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 20260819
+    locations: classpath:db/migration
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:localhost}
+    port: ${SPRING_RABBITMQ_PORT:5672}
+    username: ${SPRING_RABBITMQ_USERNAME:kitchen}
+    password: ${SPRING_RABBITMQ_PASSWORD:RabbitDev396!}
+    virtual-host: ${SPRING_RABBITMQ_VIRTUAL_HOST:/kitchen}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        acknowledge-mode: manual
+        prefetch: ${SEARCH_RABBIT_PREFETCH:20}
+        concurrency: ${SEARCH_RABBIT_CONCURRENCY:1}
+        max-concurrency: ${SEARCH_RABBIT_MAX_CONCURRENCY:4}
   # 资源信息
   messages:
     # 国际化资源文件路径
@@ -117,6 +138,26 @@ recommendation:
   personalization-ratio: 0.60
   popularity-ratio: 0.25
   freshness-ratio: 0.15
+
+# 菜谱全文检索、索引同步与失败降级配置。
+search:
+  elasticsearch:
+    enabled: ${SEARCH_ELASTICSEARCH_ENABLED:true}
+    uris: ${SEARCH_ELASTICSEARCH_URIS:http://localhost:9200}
+    username: ${SEARCH_ELASTICSEARCH_USERNAME:elastic}
+    password: ${SEARCH_ELASTICSEARCH_PASSWORD:ElasticDev396!}
+    index-alias: ${SEARCH_ELASTICSEARCH_INDEX_ALIAS:ms_recipe_search}
+    index-version: ${SEARCH_ELASTICSEARCH_INDEX_VERSION:v1}
+    connect-timeout: ${SEARCH_ELASTICSEARCH_CONNECT_TIMEOUT:2s}
+    socket-timeout: ${SEARCH_ELASTICSEARCH_SOCKET_TIMEOUT:3s}
+    bulk-size: ${SEARCH_ELASTICSEARCH_BULK_SIZE:500}
+    max-page-size: ${SEARCH_ELASTICSEARCH_MAX_PAGE_SIZE:50}
+  outbox:
+    batch-size: ${SEARCH_OUTBOX_BATCH_SIZE:200}
+    publish-delay: ${SEARCH_OUTBOX_PUBLISH_DELAY:1000}
+    confirm-timeout: ${SEARCH_OUTBOX_CONFIRM_TIMEOUT:5s}
+  rabbit:
+    max-retries: ${SEARCH_RABBIT_MAX_RETRIES:5}
 
 # ===== 新增 RAG 配置 =====
 rag:

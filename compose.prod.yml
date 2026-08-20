@@ -1,0 +1,5 @@
+services:
+  rabbitmq:
+    ports: !reset []
+  elasticsearch:
+    ports: !reset []

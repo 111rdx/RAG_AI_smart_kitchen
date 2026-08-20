@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import com.ruoyi.common.annotation.DataScope;
@@ -33,6 +34,7 @@ import com.ruoyi.system.mapper.SysUserRoleMapper;
 import com.ruoyi.system.service.ISysConfigService;
 import com.ruoyi.system.service.ISysDeptService;
 import com.ruoyi.system.service.ISysUserService;
+import com.ruoyi.system.event.SysUserChangedEvent;
 
 /**
  * 用户 业务层处理
@@ -67,6 +69,9 @@ public class SysUserServiceImpl implements ISysUserService
 
     @Autowired
     protected Validator validator;
+
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     /**
      * 根据条件分页查询用户列表
@@ -303,7 +308,9 @@ public class SysUserServiceImpl implements ISysUserService
         userPostMapper.deleteUserPostByUserId(userId);
         // 新增用户与岗位管理
         insertUserPost(user);
-        return userMapper.updateUser(user);
+        int rows = userMapper.updateUser(user);
+        publishUserChanged(user.getUserId(), rows);
+        return rows;
     }
 
     /**
@@ -327,9 +334,12 @@ public class SysUserServiceImpl implements ISysUserService
      * @return 结果
      */
     @Override
+    @Transactional
     public int updateUserStatus(SysUser user)
     {
-        return userMapper.updateUserStatus(user.getUserId(), user.getStatus());
+        int rows = userMapper.updateUserStatus(user.getUserId(), user.getStatus());
+        publishUserChanged(user.getUserId(), rows);
+        return rows;
     }
 
     /**
@@ -339,9 +349,12 @@ public class SysUserServiceImpl implements ISysUserService
      * @return 结果
      */
     @Override
+    @Transactional
     public int updateUserProfile(SysUser user)
     {
-        return userMapper.updateUser(user);
+        int rows = userMapper.updateUser(user);
+        publishUserChanged(user.getUserId(), rows);
+        return rows;
     }
 
     /**
@@ -352,9 +365,12 @@ public class SysUserServiceImpl implements ISysUserService
      * @return 结果
      */
     @Override
+    @Transactional
     public boolean updateUserAvatar(Long userId, String avatar)
     {
-        return userMapper.updateUserAvatar(userId, avatar) > 0;
+        int rows = userMapper.updateUserAvatar(userId, avatar);
+        publishUserChanged(userId, rows);
+        return rows > 0;
     }
 
     /**
@@ -465,7 +481,9 @@ public class SysUserServiceImpl implements ISysUserService
         userRoleMapper.deleteUserRoleByUserId(userId);
         // 删除用户与岗位表
         userPostMapper.deleteUserPostByUserId(userId);
-        return userMapper.deleteUserById(userId);
+        int rows = userMapper.deleteUserById(userId);
+        publishUserChanged(userId, rows);
+        return rows;
     }
 
     /**
@@ -487,7 +505,15 @@ public class SysUserServiceImpl implements ISysUserService
         userRoleMapper.deleteUserRole(userIds);
         // 删除用户与岗位关联
         userPostMapper.deleteUserPost(userIds);
-        return userMapper.deleteUserByIds(userIds);
+        int rows = userMapper.deleteUserByIds(userIds);
+        if (rows > 0)
+        {
+            for (Long userId : userIds)
+            {
+                eventPublisher.publishEvent(new SysUserChangedEvent(userId));
+            }
+        }
+        return rows;
     }
 
     /**
@@ -499,6 +525,7 @@ public class SysUserServiceImpl implements ISysUserService
      * @return 结果
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public String importUser(List<SysUser> userList, Boolean isUpdateSupport, String operName)
     {
         if (StringUtils.isNull(userList) || userList.size() == 0)
@@ -535,7 +562,8 @@ public class SysUserServiceImpl implements ISysUserService
                     user.setUserId(u.getUserId());
                     user.setDeptId(u.getDeptId());
                     user.setUpdateBy(operName);
-                    userMapper.updateUser(user);
+                    int rows = userMapper.updateUser(user);
+                    publishUserChanged(user.getUserId(), rows);
                     successNum++;
                     successMsg.append("<br/>" + successNum + "、账号 " + user.getUserName() + " 更新成功");
                 }
@@ -565,53 +593,11 @@ public class SysUserServiceImpl implements ISysUserService
         return successMsg.toString();
     }
 
-    @Override
-    public boolean saveBatch(Collection<SysUser> entityList, int batchSize) {
-        return false;
-    }
-
-    @Override
-    public boolean saveOrUpdateBatch(Collection<SysUser> entityList, int batchSize) {
-        return false;
-    }
-
-    @Override
-    public boolean updateBatchById(Collection<SysUser> entityList, int batchSize) {
-        return false;
-    }
-
-    @Override
-    public boolean saveOrUpdate(SysUser entity) {
-        return false;
-    }
-
-    @Override
-    public SysUser getOne(Wrapper<SysUser> queryWrapper, boolean throwEx) {
-        return null;
-    }
-
-    @Override
-    public Optional<SysUser> getOneOpt(Wrapper<SysUser> queryWrapper, boolean throwEx) {
-        return Optional.empty();
-    }
-
-    @Override
-    public Map<String, Object> getMap(Wrapper<SysUser> queryWrapper) {
-        return Map.of();
-    }
-
-    @Override
-    public <V> V getObj(Wrapper<SysUser> queryWrapper, Function<? super Object, V> mapper) {
-        return null;
-    }
-
-    @Override
-    public BaseMapper<SysUser> getBaseMapper() {
-        return null;
-    }
-
-    @Override
-    public Class<SysUser> getEntityClass() {
-        return null;
+    private void publishUserChanged(Long userId, int rows)
+    {
+        if (rows > 0 && userId != null)
+        {
+            eventPublisher.publishEvent(new SysUserChangedEvent(userId));
+        }
     }
 }

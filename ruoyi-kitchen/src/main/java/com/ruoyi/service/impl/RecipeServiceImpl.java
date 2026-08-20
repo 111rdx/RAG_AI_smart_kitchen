@@ -15,6 +15,8 @@ import com.ruoyi.domain.vo.RecipeResponse;
 import com.ruoyi.domain.vo.RecipeReviewSummaryResponse;
 import com.ruoyi.domain.vo.RecipeShareResponse;
 import com.ruoyi.domain.vo.RecommendationPage;
+import com.ruoyi.domain.vo.RecipeSearchIdPage;
+import com.ruoyi.domain.vo.RecipeSearchPage;
 import com.ruoyi.enums.common.CodeValue;
 import com.ruoyi.enums.community.ContentActionType;
 import com.ruoyi.enums.community.ContentTargetType;
@@ -24,6 +26,7 @@ import com.ruoyi.enums.recipe.RecipeDifficulty;
 import com.ruoyi.enums.recipe.RecipePublishStatus;
 import com.ruoyi.enums.recommendation.BehaviorTargetType;
 import com.ruoyi.enums.recommendation.BehaviorType;
+import com.ruoyi.enums.search.SearchAggregateType;
 import com.ruoyi.mapper.ContentInteractionMapper;
 import com.ruoyi.mapper.RecipeMapper;
 import com.ruoyi.mapping.RecipeMapping;
@@ -31,7 +34,12 @@ import com.ruoyi.service.INotificationService;
 import com.ruoyi.service.IRecommendationService;
 import com.ruoyi.service.IRecipeCategoryService;
 import com.ruoyi.service.IRecipeService;
+import com.ruoyi.service.IRecipeSearchEngine;
+import com.ruoyi.service.ISearchIndexOutboxService;
+import com.github.pagehelper.PageHelper;
+import com.github.pagehelper.PageInfo;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +50,7 @@ import java.util.List;
 import java.util.Set;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class RecipeServiceImpl implements IRecipeService
 {
@@ -53,11 +62,59 @@ public class RecipeServiceImpl implements IRecipeService
     private final RecipeMapping recipeMapping;
     private final INotificationService notificationService;
     private final IRecommendationService recommendationService;
+    private final IRecipeSearchEngine searchEngine;
+    private final ISearchIndexOutboxService searchOutboxService;
 
     @Override
     public List<RecipeResponse> listPublic(Long userId, RecipeQuery query)
     {
-        return toResponses(recipeMapper.selectPublicList(query), userId);
+        return toResponses(recipeMapper.selectPublicList(userId, query), userId);
+    }
+
+    @Override
+    public RecipeSearchPage searchPublic(Long userId, RecipeQuery query, int pageNum, int pageSize)
+    {
+        if (pageNum < 1 || pageSize < 1 || pageSize > 50)
+        {
+            throw new ServiceException("分页参数不合法，单页最多50条");
+        }
+        query.setKeyword(query.getKeyword().trim());
+        if (searchEngine.isAvailable())
+        {
+            try
+            {
+                RecipeSearchIdPage idPage = searchEngine.search(userId, query, pageNum, pageSize);
+                if (idPage.getRecipeIds().isEmpty())
+                {
+                    return new RecipeSearchPage(Collections.emptyList(), idPage.getTotal(), false);
+                }
+                List<RecipeResponse> responses = toResponses(
+                        recipeMapper.selectPublicByIds(userId, idPage.getRecipeIds()), userId);
+                java.util.Map<Long, RecipeResponse> byId = new java.util.HashMap<>();
+                for (RecipeResponse response : responses)
+                {
+                    byId.put(response.getRecipeId(), response);
+                }
+                List<RecipeResponse> ordered = new java.util.ArrayList<>();
+                for (Long recipeId : idPage.getRecipeIds())
+                {
+                    RecipeResponse response = byId.get(recipeId);
+                    if (response != null)
+                    {
+                        ordered.add(response);
+                    }
+                }
+                return new RecipeSearchPage(ordered, idPage.getTotal(), false);
+            }
+            catch (RuntimeException exception)
+            {
+                log.warn("Elasticsearch搜索失败，已降级为MySQL查询: {}", exception.getMessage());
+            }
+        }
+        PageHelper.startPage(pageNum, pageSize);
+        List<RecipeRecord> records = recipeMapper.selectPublicList(userId, query);
+        long total = new PageInfo<>(records).getTotal();
+        return new RecipeSearchPage(toResponses(records, userId), total, true);
     }
 
     @Override
@@ -94,6 +151,7 @@ public class RecipeServiceImpl implements IRecipeService
             throw new ServiceException("菜谱不存在或暂未公开");
         }
         recipeMapper.increaseViewCount(recipeId);
+        searchOutboxService.enqueue(SearchAggregateType.RECIPE, recipeId);
         recipe.setViewCount(recipe.getViewCount() + 1);
         recommendationService.recordContentAction(userId, BehaviorTargetType.RECIPE, recipeId, BehaviorType.VIEW);
         return toResponses(Collections.singletonList(recipe), userId).get(0);
@@ -121,6 +179,7 @@ public class RecipeServiceImpl implements IRecipeService
                 ContentActionType.LIKE.getValue()) > 0)
         {
             recipeMapper.increaseLikeCount(recipeId);
+            searchOutboxService.enqueue(SearchAggregateType.RECIPE, recipeId);
             recommendationService.recordContentAction(userId, BehaviorTargetType.RECIPE, recipeId, BehaviorType.LIKE);
             if (!userId.equals(recipe.getAuthorId()))
             {
@@ -139,6 +198,7 @@ public class RecipeServiceImpl implements IRecipeService
                 ContentActionType.LIKE.getValue()) > 0)
         {
             recipeMapper.decreaseLikeCount(recipeId);
+            searchOutboxService.enqueue(SearchAggregateType.RECIPE, recipeId);
         }
     }
 
@@ -151,6 +211,7 @@ public class RecipeServiceImpl implements IRecipeService
                 ContentActionType.FAVORITE.getValue()) > 0)
         {
             recipeMapper.increaseFavoriteCount(recipeId);
+            searchOutboxService.enqueue(SearchAggregateType.RECIPE, recipeId);
             recommendationService.recordContentAction(userId, BehaviorTargetType.RECIPE, recipeId, BehaviorType.FAVORITE);
         }
     }
@@ -164,6 +225,7 @@ public class RecipeServiceImpl implements IRecipeService
                 ContentActionType.FAVORITE.getValue()) > 0)
         {
             recipeMapper.decreaseFavoriteCount(recipeId);
+            searchOutboxService.enqueue(SearchAggregateType.RECIPE, recipeId);
         }
     }
 
@@ -201,6 +263,7 @@ public class RecipeServiceImpl implements IRecipeService
         recipe.setViewCount(0);
         applySaveRequest(recipe, request);
         recipeMapper.insert(recipe);
+        searchOutboxService.enqueue(SearchAggregateType.RECIPE, recipe.getRecipeId());
         return recipe.getRecipeId();
     }
 
@@ -216,6 +279,7 @@ public class RecipeServiceImpl implements IRecipeService
         }
         applySaveRequest(recipe, request);
         recipeMapper.updateById(recipe);
+        searchOutboxService.enqueue(SearchAggregateType.RECIPE, recipeId);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -235,6 +299,7 @@ public class RecipeServiceImpl implements IRecipeService
         recipe.setAuditTime(null);
         recipe.setRejectReason(null);
         recipeMapper.updateById(recipe);
+        searchOutboxService.enqueue(SearchAggregateType.RECIPE, recipeId);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -245,6 +310,7 @@ public class RecipeServiceImpl implements IRecipeService
         recipe.setDelFlag(RecipeDeleteFlag.DELETED.getValue());
         recipe.setPublishStatus(RecipePublishStatus.OFF.getValue());
         recipeMapper.updateById(recipe);
+        searchOutboxService.enqueue(SearchAggregateType.RECIPE, recipeId);
     }
 
     @Override
@@ -299,6 +365,7 @@ public class RecipeServiceImpl implements IRecipeService
             recipe.setPublishedTime(LocalDateTime.now());
         }
         recipeMapper.insert(recipe);
+        searchOutboxService.enqueue(SearchAggregateType.RECIPE, recipe.getRecipeId());
         return recipe.getRecipeId();
     }
 
@@ -314,6 +381,7 @@ public class RecipeServiceImpl implements IRecipeService
             setPublishStatus(recipe, parsePublishStatus(request.getPublishStatus()));
         }
         recipeMapper.updateById(recipe);
+        searchOutboxService.enqueue(SearchAggregateType.RECIPE, recipeId);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -327,6 +395,7 @@ public class RecipeServiceImpl implements IRecipeService
         }
         setPublishStatus(recipe, parsePublishStatus(publishStatus));
         recipeMapper.updateById(recipe);
+        searchOutboxService.enqueue(SearchAggregateType.RECIPE, recipeId);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -341,6 +410,7 @@ public class RecipeServiceImpl implements IRecipeService
         recipe.setRejectReason(null);
         setPublishStatus(recipe, RecipePublishStatus.ON.getValue());
         recipeMapper.updateById(recipe);
+        searchOutboxService.enqueue(SearchAggregateType.RECIPE, recipeId);
         notificationService.create(recipe.getAuthorId(), "RECIPE_AUDIT", "菜谱审核已通过",
                 "你的菜谱《" + recipe.getTitle() + "》已通过审核", "RECIPE", recipeId);
     }
@@ -361,6 +431,7 @@ public class RecipeServiceImpl implements IRecipeService
         recipe.setAuditTime(LocalDateTime.now());
         recipe.setRejectReason(reason.trim());
         recipeMapper.updateById(recipe);
+        searchOutboxService.enqueue(SearchAggregateType.RECIPE, recipeId);
         notificationService.create(recipe.getAuthorId(), "RECIPE_AUDIT", "菜谱审核未通过",
                 "你的菜谱《" + recipe.getTitle() + "》未通过审核：" + reason.trim(), "RECIPE", recipeId);
     }
@@ -373,6 +444,7 @@ public class RecipeServiceImpl implements IRecipeService
         recipe.setDelFlag(RecipeDeleteFlag.DELETED.getValue());
         recipe.setPublishStatus(RecipePublishStatus.OFF.getValue());
         recipeMapper.updateById(recipe);
+        searchOutboxService.enqueue(SearchAggregateType.RECIPE, recipeId);
     }
 
     private Recipe requireOwned(Long recipeId, Long authorId)

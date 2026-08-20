@@ -31,9 +31,18 @@
         </dependency>
 
          <!-- Mysql驱动包 -->
-        <dependency>
+         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-mysql</artifactId>
         </dependency>
 
         <!-- 核心模块-->
@@ -58,6 +67,13 @@
         <dependency>
             <groupId>com.ruoyi</groupId>
             <artifactId>ruoyi-kitchen</artifactId>
+        </dependency>
+
+        <!-- Spring AI OpenAI（运行时需要显式声明，确保DevTools加载） -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-openai</artifactId>
+            <version>1.0.0-M6</version>
         </dependency>
 
         <!-- ruoyi-springboot3 / springdoc knife4j 配置 -->

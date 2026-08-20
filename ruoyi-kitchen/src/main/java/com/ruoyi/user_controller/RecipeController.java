@@ -8,6 +8,10 @@ import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.domain.dto.RecipeCommentRequest;
 import com.ruoyi.domain.dto.RecipeQuery;
 import com.ruoyi.domain.dto.RecipeSaveRequest;
+import com.ruoyi.domain.vo.RecipeSearchPage;
+import com.ruoyi.common.core.page.PageDomain;
+import com.ruoyi.common.core.page.TableSupport;
+import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.service.IRecipeCommentService;
 import com.ruoyi.service.IRecipeService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -37,6 +41,12 @@ public class RecipeController extends BaseController
     @GetMapping
     public TableDataInfo list(@Valid RecipeQuery query)
     {
+        if (StringUtils.isNotBlank(query.getKeyword()))
+        {
+            PageDomain page = TableSupport.getPageDomain();
+            RecipeSearchPage result = recipeService.searchPublic(getUserId(), query, page.getPageNum(), page.getPageSize());
+            return getDataTable(result.getRows(), result.getTotal());
+        }
         startPage();
         return getDataTable(recipeService.listPublic(getUserId(), query));
     }

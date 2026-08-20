@@ -6,6 +6,7 @@ import com.ruoyi.domain.vo.RecipeResponse;
 import com.ruoyi.domain.vo.RecipeReviewSummaryResponse;
 import com.ruoyi.domain.vo.RecipeShareResponse;
 import com.ruoyi.domain.vo.RecommendationPage;
+import com.ruoyi.domain.vo.RecipeSearchPage;
 
 import java.util.List;
 
@@ -13,6 +14,8 @@ import java.util.List;
 public interface IRecipeService
 {
     List<RecipeResponse> listPublic(Long userId, RecipeQuery query);
+
+    RecipeSearchPage searchPublic(Long userId, RecipeQuery query, int pageNum, int pageSize);
 
     RecommendationPage<RecipeResponse> listRecommended(Long userId, RecipeQuery query, int pageNum, int pageSize,
             String recommendationRequestId, Integer cursor);

@@ -2,6 +2,7 @@ package com.ruoyi.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ruoyi.domain.entity.AiChatLog;
@@ -86,22 +87,18 @@ public class AiChatServiceImpl extends ServiceImpl<AiChatMapper, AiChatLog> impl
 
     @Override
     public Map<String, Object> getLogList(Integer pageNum, Integer pageSize, String keyword, Integer markStatus) {
-        Page<AiChatLog> page = new Page<>(pageNum, pageSize);
-        LambdaQueryWrapper<AiChatLog> wrapper = new LambdaQueryWrapper<>();
-        if (keyword != null && !keyword.isEmpty()) {
-            wrapper.and(w -> w.like(AiChatLog::getUserMessage, keyword)
-                    .or().like(AiChatLog::getAiResponse, keyword));
-        }
-        if (markStatus != null) {
-            wrapper.eq(AiChatLog::getMarkStatus, markStatus);
-        }
-        wrapper.orderByDesc(AiChatLog::getCreateTime);
-        Page<AiChatLog> result = this.page(page, wrapper);
+        Page<Map<String, Object>> page = new Page<>(pageNum, pageSize);
+        IPage<Map<String, Object>> result = aiChatLogMapper.selectLogPage(page, keyword, markStatus);
 
         Map<String, Object> map = new HashMap<>();
         map.put("rows", result.getRecords());
         map.put("total", result.getTotal());
         return map;
+    }
+
+    @Override
+    public Map<String, Object> getLogDetailWithUserName(Long logId) {
+        return aiChatLogMapper.selectLogById(logId);
     }
 
     @Override

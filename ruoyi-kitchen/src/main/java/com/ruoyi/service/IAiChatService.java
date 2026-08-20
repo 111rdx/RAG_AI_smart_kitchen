@@ -16,4 +16,6 @@ public interface IAiChatService {
     boolean markLog(Long logId, Integer markStatus);
 
     Map<String, Object> getStatistics();
+
+    Map<String, Object> getLogDetailWithUserName(Long logId);
 }

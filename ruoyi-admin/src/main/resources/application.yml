@@ -73,6 +73,10 @@ spring:
         options:
           model: qwen:1.8b-chat
           temperature: 0.7
+  # 排除 OpenAI 自动配置（通过 ChatModelFactory 手动创建）
+  autoconfigure:
+    exclude:
+      - org.springframework.ai.autoconfigure.openai.OpenAiAutoConfiguration
 
 # token配置
 token:

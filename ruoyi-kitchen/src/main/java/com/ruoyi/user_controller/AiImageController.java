@@ -10,9 +10,12 @@ import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.common.utils.file.FileUploadUtils;
 import com.ruoyi.common.utils.file.MimeTypeUtils;
+import com.ruoyi.domain.entity.AiModelConfig;
 import com.ruoyi.domain.entity.FoodRecognition;
 import com.ruoyi.domain.vo.FoodRecognitionVO;
+import com.ruoyi.service.ChatModelFactory;
 import com.ruoyi.service.IAiImageService;
+import com.ruoyi.service.IAiModelConfigService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -37,8 +40,10 @@ import java.util.*;
 @Tag(name = "AI图片识别")
 public class AiImageController {
 
-    private final ChatClient chatClient;
+    private final ChatClient defaultChatClient;
     private final IAiImageService aiImageService;
+    private final ChatModelFactory chatModelFactory;
+    private final IAiModelConfigService aiModelConfigService;
 
     private static final String PROMPT_TEXT =
             "请分析这张食物图片，并返回JSON格式：\n" +
@@ -48,9 +53,27 @@ public class AiImageController {
             "\"healthTip\":\"健康提示\"}\n" +
             "只返回JSON，不要其他内容。";
 
-    public AiImageController(ChatClient.Builder chatClientBuilder, IAiImageService aiImageService) {
-        this.chatClient = chatClientBuilder.build();
+    public AiImageController(ChatClient.Builder chatClientBuilder,
+                             IAiImageService aiImageService,
+                             ChatModelFactory chatModelFactory,
+                             IAiModelConfigService aiModelConfigService) {
+        this.defaultChatClient = chatClientBuilder.build();
         this.aiImageService = aiImageService;
+        this.chatModelFactory = chatModelFactory;
+        this.aiModelConfigService = aiModelConfigService;
+    }
+
+    private ChatClient getVisionChatClient() {
+        try {
+            AiModelConfig active = aiModelConfigService.getActiveModelByType("识图模型");
+            if (active != null && active.getBaseUrl() != null && active.getModel() != null) {
+                log.info("使用识图模型: {} ({})", active.getModelName(), active.getModel());
+                return chatModelFactory.createChatClient(active);
+            }
+        } catch (Exception e) {
+            log.warn("获取识图模型失败，使用默认模型", e);
+        }
+        return defaultChatClient;
     }
 
     @Operation(summary = "AI识别热量（同步）")
@@ -80,6 +103,7 @@ public class AiImageController {
             UserMessage userMessage = new UserMessage(PROMPT_TEXT,
                     List.of(new Media(mediaType, imageResource)));
 
+            ChatClient chatClient = getVisionChatClient();
             String content = chatClient.prompt()
                     .messages(userMessage)
                     .call()
@@ -157,6 +181,7 @@ public class AiImageController {
                     List.of(new Media(mediaType, imageResource)));
 
             StringBuilder fullContent = new StringBuilder();
+            ChatClient chatClient = getVisionChatClient();
 
             return ResponseEntity.ok()
                     .contentType(MediaType.TEXT_EVENT_STREAM)

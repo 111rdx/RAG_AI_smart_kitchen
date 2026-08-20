@@ -97,6 +97,13 @@
             <version>1.0.0-M6</version>
         </dependency>
 
+        <!-- Spring AI OpenAI (支持 OpenAI 兼容 API：DeepSeek、通义千问、智谱等) -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-openai</artifactId>
+            <version>1.0.0-M6</version>
+        </dependency>
+
         <!-- Swagger -->
         <dependency>
             <groupId>io.swagger</groupId>

@@ -60,6 +60,13 @@
             <artifactId>ruoyi-kitchen</artifactId>
         </dependency>
 
+        <!-- Spring AI OpenAI（运行时需要显式声明，确保DevTools加载） -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-openai</artifactId>
+            <version>1.0.0-M6</version>
+        </dependency>
+
         <!-- ruoyi-springboot3 / springdoc knife4j 配置 -->
         <dependency>
             <groupId>com.github.xiaoymin</groupId>

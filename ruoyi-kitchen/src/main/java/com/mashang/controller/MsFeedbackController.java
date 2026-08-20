@@ -73,7 +73,10 @@ public class MsFeedbackController extends BaseController {
     @Operation(summary = "回复反馈(获取反馈内容)",description = "获取反馈内容")
     @GetMapping("/content")
     public R content(@RequestParam @Validated Long feedbackId) {
-        String content = msFeedbackService.getById(feedbackId).getContent();
+        MsFeedback byId = msFeedbackService.getById(feedbackId);
+        //变为处理中，看了内容就处理中
+        byId.setStatus("1");
+        String content = byId.getContent();
         return R.ok(content);
     }
     @Operation(summary = "回复反馈(填充回复内容)",description = "填充回复内容")
@@ -83,6 +86,7 @@ public class MsFeedbackController extends BaseController {
         reply.setReplyContent(replyContent);
         reply.setReplyBy(SecurityUtils.getUsername());
         reply.setUpdateBy(SecurityUtils.getUsername());
+        reply.setStatus("2");
         long milliTs = System.currentTimeMillis();
         reply.setReplyTime(new Date(milliTs));
         reply.setUpdateTime(new Date(milliTs));

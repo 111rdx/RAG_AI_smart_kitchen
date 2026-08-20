@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mashang.domain.entity.MsUser;
 import com.mashang.domain.vo.MsUserUserVo;
 import com.mashang.domain.vo.MsUserVo;
+import com.ruoyi.common.core.domain.entity.SysUser;
 import org.mapstruct.Mapper;
 import org.mapstruct.factory.Mappers;
 
@@ -12,9 +13,9 @@ public interface MsUserMapping {
 
     MsUserMapping INSTANCE = Mappers.getMapper(MsUserMapping.class);
 
-    MsUserUserVo toUserVo(MsUser msUser);
+    MsUserUserVo toUserVo(SysUser sysUser);
 
-    MsUserVo toVo(MsUser msUser);
+    MsUserVo toVo(SysUser sysUser);
 
-    Page<MsUserVo> page(Page<MsUser> msUserPage);
+    Page<MsUserVo> page(Page<SysUser> msUserPage);
 }

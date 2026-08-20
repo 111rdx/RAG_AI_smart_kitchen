@@ -9,6 +9,7 @@ import com.mashang.domain.query.MsUserQuery;
 import com.mashang.domain.vo.MsUserVo;
 import com.mashang.mapper.MsUserMapper;
 import com.mashang.service.IMsUserService;
+import com.ruoyi.system.mapper.SysUserMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 

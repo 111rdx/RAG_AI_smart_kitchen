@@ -12,4 +12,7 @@ public interface AppTokenService {
     void deleteToken(String token);
 
     void refreshToken(String token);
+
+    void setLoginUser(AppLoginUser loginUser, String token);
+
 }

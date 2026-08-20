@@ -8,6 +8,7 @@ import com.mashang.domain.entity.AppLoginUser;
 import com.mashang.domain.entity.MsUser;
 import com.mashang.mapper.MsUserMapper;
 import com.mashang.service.MsUserAuthService;
+import com.ruoyi.common.core.domain.entity.SysUser;
 import com.ruoyi.common.exception.ServiceException;
 import jakarta.annotation.Resource;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -32,7 +33,7 @@ public class MsUserAuthServiceImpl implements MsUserAuthService {
 
     @Override
     public AppLoginUser loginByPassword(MsUserLoginByPwdDto dto) {
-        MsUser user = msUserMapper.selectByPhone(dto.getPhone());
+        SysUser user = msUserMapper.selectByPhone(dto.getPhone());
 
         if (user == null) {
             throw new ServiceException("手机号未注册");
@@ -53,17 +54,11 @@ public class MsUserAuthServiceImpl implements MsUserAuthService {
     public AppLoginUser loginByCode(MsUserLoginByCodeDto dto) {
         Object cacheCode = redisTemplate.opsForValue().get(APP_SMS_CODE_KEY + dto.getPhone());
 
-        String phone = dto.getPhone();
-        // 防刷：判断redis是否还存在未过期验证码，60秒内不允许重复获取
-        Boolean hasKey = redisTemplate.hasKey(APP_SMS_CODE_KEY + phone);
-        if(Boolean.TRUE.equals(hasKey)){
-            throw new com.ruoyi.common.exception.ServiceException("验证码尚未过期，请稍后再获取");
-        }
         if (cacheCode == null || !cacheCode.toString().equals(dto.getCode())) {
             throw new ServiceException("验证码错误或已过期");
         }
 
-        MsUser user = msUserMapper.selectByPhone(dto.getPhone());
+        SysUser user = msUserMapper.selectByPhone(dto.getPhone());
 
         if (user == null) {
             throw new ServiceException("手机号未注册，请先注册");
@@ -90,15 +85,16 @@ public class MsUserAuthServiceImpl implements MsUserAuthService {
             throw new ServiceException("验证码错误或已过期");
         }
 
-        MsUser existUser = msUserMapper.selectByPhone(dto.getPhone());
+        SysUser existUser = msUserMapper.selectByPhone(dto.getPhone());
 
         if (existUser != null) {
             throw new ServiceException("该手机号已注册");
         }
 
-        MsUser user = new MsUser();
+        SysUser user = new SysUser();
         user.setPhonenumber(dto.getPhone());
         user.setNickName(dto.getNickName());
+        user.setUserName(dto.getUserName());
         user.setPassword(passwordEncoder.encode(dto.getPassword()));
         user.setStatus("0");
         long milliTs = System.currentTimeMillis();
@@ -116,6 +112,12 @@ public class MsUserAuthServiceImpl implements MsUserAuthService {
     public void sendSmsCode(MsUserSendCodeDto dto) {
         String code = String.valueOf(100000 + new Random().nextInt(900000));
 
+        // 防刷：判断redis是否还存在未过期验证码，60秒内不允许重复获取
+//        Boolean hasKey = redisTemplate.hasKey(APP_SMS_CODE_KEY + dto.getPhone());
+//        if(Boolean.TRUE.equals(hasKey)){
+//            throw new com.ruoyi.common.exception.ServiceException("验证码尚未过期，请稍后再获取");
+//        }
+
         redisTemplate.opsForValue().set(
                 APP_SMS_CODE_KEY + dto.getPhone(),
                 code,
@@ -126,7 +128,7 @@ public class MsUserAuthServiceImpl implements MsUserAuthService {
         System.out.println("手机号：" + dto.getPhone() + "，验证码：" + code);
     }
 
-    private AppLoginUser buildAppLoginUser(MsUser user) {
+    private AppLoginUser buildAppLoginUser(SysUser user) {
         AppLoginUser loginUser = new AppLoginUser();
         loginUser.setUserId(user.getUserId());
         loginUser.setPhone(user.getPhonenumber());

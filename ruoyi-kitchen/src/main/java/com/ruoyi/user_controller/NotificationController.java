@@ -1,5 +1,6 @@
 package com.ruoyi.user_controller;
 
+import com.mashang.service.utils.AppSecurityUtils;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.service.INotificationService;
@@ -24,21 +25,21 @@ public class NotificationController extends BaseController
     @GetMapping
     public AjaxResult list()
     {
-        return success(notificationService.list(getUserId()));
+        return success(notificationService.list(AppSecurityUtils.getAppUserId()));
     }
 
     @Operation(summary = "查询消息与通知未读汇总")
     @GetMapping("/unread-summary")
     public AjaxResult unreadSummary()
     {
-        return success(notificationService.unreadSummary(getUserId()));
+        return success(notificationService.unreadSummary(AppSecurityUtils.getAppUserId()));
     }
 
     @Operation(summary = "标记单条通知已读")
     @PutMapping("/{notificationId}/read")
     public AjaxResult markRead(@Parameter(required = true) @PathVariable @Positive Long notificationId)
     {
-        notificationService.markRead(getUserId(), notificationId);
+        notificationService.markRead(AppSecurityUtils.getAppUserId(), notificationId);
         return success();
     }
 
@@ -46,7 +47,7 @@ public class NotificationController extends BaseController
     @PutMapping("/read-all")
     public AjaxResult markAllRead()
     {
-        notificationService.markAllRead(getUserId());
+        notificationService.markAllRead(AppSecurityUtils.getAppUserId());
         return success();
     }
 }

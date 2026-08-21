@@ -1,5 +1,6 @@
 package com.ruoyi.user_controller;
 
+import com.mashang.service.utils.AppSecurityUtils;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
@@ -30,7 +31,7 @@ public class ConversationController extends BaseController
     @GetMapping
     public AjaxResult list(@RequestParam(required = false) String type, @RequestParam(required = false) String keyword)
     {
-        return success(messageService.listConversations(getUserId(), type, keyword));
+        return success(messageService.listConversations(AppSecurityUtils.getAppUserId(), type, keyword));
     }
 
     @Operation(summary = "发起或获取私信会话")
@@ -38,7 +39,7 @@ public class ConversationController extends BaseController
     public AjaxResult createPrivate(@Valid @RequestBody CreatePrivateConversationRequest request)
     {
         AjaxResult result = success();
-        result.put("conversationId", messageService.createPrivate(getUserId(), request.getRecipientId()));
+        result.put("conversationId", messageService.createPrivate(AppSecurityUtils.getAppUserId(), request.getRecipientId()));
         return result;
     }
 
@@ -47,7 +48,7 @@ public class ConversationController extends BaseController
     public AjaxResult messages(@Parameter(required = true) @PathVariable @Positive Long conversationId,
             @RequestParam(required = false) @Positive Long beforeId)
     {
-        return success(messageService.listMessages(getUserId(), conversationId, beforeId));
+        return success(messageService.listMessages(AppSecurityUtils.getAppUserId(), conversationId, beforeId));
     }
 
     @Operation(summary = "发送消息", description = "支持文字、图片、菜谱卡片与动态卡片；clientMessageId 用于重试幂等。")
@@ -56,7 +57,7 @@ public class ConversationController extends BaseController
     public AjaxResult send(@Parameter(required = true) @PathVariable @Positive Long conversationId,
             @Valid @RequestBody SendMessageRequest request)
     {
-        return success(messageService.send(getUserId(), conversationId, request));
+        return success(messageService.send(AppSecurityUtils.getAppUserId(), conversationId, request));
     }
 
     @Operation(summary = "标记会话已读")
@@ -64,7 +65,7 @@ public class ConversationController extends BaseController
     public AjaxResult markRead(@Parameter(required = true) @PathVariable @Positive Long conversationId,
             @Valid @RequestBody ReadMessageRequest request)
     {
-        messageService.markRead(getUserId(), conversationId, request.getLastReadMessageId());
+        messageService.markRead(AppSecurityUtils.getAppUserId(), conversationId, request.getLastReadMessageId());
         return success();
     }
 }

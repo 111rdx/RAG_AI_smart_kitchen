@@ -1,5 +1,6 @@
 package com.ruoyi.user_controller;
 
+import com.mashang.service.utils.AppSecurityUtils;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
@@ -28,7 +29,7 @@ public class CommunityFollowController extends BaseController
     @Log(title = "社区关注", businessType = BusinessType.INSERT)
     public AjaxResult follow(@Parameter(required = true) @PathVariable @Positive Long userId)
     {
-        feedService.follow(getUserId(), userId);
+        feedService.follow(AppSecurityUtils.getAppUserId(), userId);
         return success();
     }
 
@@ -37,7 +38,7 @@ public class CommunityFollowController extends BaseController
     @Log(title = "社区关注", businessType = BusinessType.DELETE)
     public AjaxResult unfollow(@Parameter(required = true) @PathVariable @Positive Long userId)
     {
-        feedService.unfollow(getUserId(), userId);
+        feedService.unfollow(AppSecurityUtils.getAppUserId(), userId);
         return success();
     }
 }

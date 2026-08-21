@@ -1,5 +1,6 @@
 package com.ruoyi.user_controller;
 
+import com.mashang.service.utils.AppSecurityUtils;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
@@ -45,14 +46,14 @@ public class FeedController extends BaseController
         if ("recommend".equals(type))
         {
             com.ruoyi.common.core.page.PageDomain pageDomain = com.ruoyi.common.core.page.TableSupport.getPageDomain();
-            RecommendationPage<FeedResponse> page = feedService.listRecommended(getUserId(), query,
+            RecommendationPage<FeedResponse> page = feedService.listRecommended(AppSecurityUtils.getAppUserId(), query,
                     pageDomain.getPageNum(), pageDomain.getPageSize(), recommendationRequestId, cursor);
             return new RecommendationTableDataInfo<>(page);
         }
         if ("following".equals(type))
         {
             startPage();
-            return getDataTable(feedService.listFollowing(getUserId(), query));
+            return getDataTable(feedService.listFollowing(AppSecurityUtils.getAppUserId(), query));
         }
         throw new ServiceException("动态流类型不合法");
     }
@@ -68,7 +69,7 @@ public class FeedController extends BaseController
     @GetMapping("/{feedId}")
     public AjaxResult detail(@Parameter(required = true) @PathVariable @Positive Long feedId)
     {
-        return success(feedService.getPublic(getUserId(), feedId));
+        return success(feedService.getPublic(AppSecurityUtils.getAppUserId(), feedId));
     }
 
     @Operation(summary = "查询我的动态")
@@ -76,14 +77,14 @@ public class FeedController extends BaseController
     public TableDataInfo mine(@Valid FeedQuery query)
     {
         startPage();
-        return getDataTable(feedService.listMine(getUserId(), query));
+        return getDataTable(feedService.listMine(AppSecurityUtils.getAppUserId(), query));
     }
 
     @Operation(summary = "查询我的动态详情")
     @GetMapping("/me/{feedId}")
     public AjaxResult myDetail(@Parameter(required = true) @PathVariable @Positive Long feedId)
     {
-        return success(feedService.getMine(getUserId(), feedId));
+        return success(feedService.getMine(AppSecurityUtils.getAppUserId(), feedId));
     }
 
     @Operation(summary = "查询我收藏的动态")
@@ -91,7 +92,7 @@ public class FeedController extends BaseController
     public TableDataInfo favorites(@Valid FeedQuery query)
     {
         startPage();
-        return getDataTable(feedService.listFavorites(getUserId(), query));
+        return getDataTable(feedService.listFavorites(AppSecurityUtils.getAppUserId(), query));
     }
 
     @Operation(summary = "查询我点赞的动态")
@@ -99,7 +100,7 @@ public class FeedController extends BaseController
     public TableDataInfo likes(@Valid FeedQuery query)
     {
         startPage();
-        return getDataTable(feedService.listLikes(getUserId(), query));
+        return getDataTable(feedService.listLikes(AppSecurityUtils.getAppUserId(), query));
     }
 
     @Operation(summary = "发布动态", description = "动态发布后进入管理端审核，审核通过后才会出现在公开社区。")
@@ -108,7 +109,7 @@ public class FeedController extends BaseController
     public AjaxResult create(@Valid @RequestBody FeedSaveRequest request)
     {
         AjaxResult result = success();
-        result.put("feedId", feedService.create(getUserId(), request));
+        result.put("feedId", feedService.create(AppSecurityUtils.getAppUserId(), request));
         return result;
     }
 
@@ -118,7 +119,7 @@ public class FeedController extends BaseController
     public AjaxResult resubmit(@Parameter(required = true) @PathVariable @Positive Long feedId,
             @Valid @RequestBody FeedSaveRequest request)
     {
-        feedService.resubmit(getUserId(), feedId, request);
+        feedService.resubmit(AppSecurityUtils.getAppUserId(), feedId, request);
         return success();
     }
 
@@ -127,7 +128,7 @@ public class FeedController extends BaseController
     @Log(title = "社区动态", businessType = BusinessType.DELETE)
     public AjaxResult delete(@Parameter(required = true) @PathVariable @Positive Long feedId)
     {
-        feedService.deleteMine(getUserId(), feedId);
+        feedService.deleteMine(AppSecurityUtils.getAppUserId(), feedId);
         return success();
     }
 
@@ -136,7 +137,7 @@ public class FeedController extends BaseController
     @Log(title = "动态点赞", businessType = BusinessType.UPDATE)
     public AjaxResult like(@Parameter(required = true) @PathVariable @Positive Long feedId)
     {
-        feedService.like(getUserId(), feedId);
+        feedService.like(AppSecurityUtils.getAppUserId(), feedId);
         return success();
     }
 
@@ -145,7 +146,7 @@ public class FeedController extends BaseController
     @Log(title = "动态点赞", businessType = BusinessType.UPDATE)
     public AjaxResult unlike(@Parameter(required = true) @PathVariable @Positive Long feedId)
     {
-        feedService.unlike(getUserId(), feedId);
+        feedService.unlike(AppSecurityUtils.getAppUserId(), feedId);
         return success();
     }
 
@@ -154,7 +155,7 @@ public class FeedController extends BaseController
     @Log(title = "动态收藏", businessType = BusinessType.INSERT)
     public AjaxResult favorite(@Parameter(required = true) @PathVariable @Positive Long feedId)
     {
-        feedService.favorite(getUserId(), feedId);
+        feedService.favorite(AppSecurityUtils.getAppUserId(), feedId);
         return success();
     }
 
@@ -163,7 +164,7 @@ public class FeedController extends BaseController
     @Log(title = "动态收藏", businessType = BusinessType.DELETE)
     public AjaxResult unfavorite(@Parameter(required = true) @PathVariable @Positive Long feedId)
     {
-        feedService.unfavorite(getUserId(), feedId);
+        feedService.unfavorite(AppSecurityUtils.getAppUserId(), feedId);
         return success();
     }
 
@@ -172,7 +173,7 @@ public class FeedController extends BaseController
     public TableDataInfo comments(@Parameter(required = true) @PathVariable @Positive Long feedId)
     {
         startPage();
-        return getDataTable(feedCommentService.listComments(feedId, getUserId()));
+        return getDataTable(feedCommentService.listComments(feedId, AppSecurityUtils.getAppUserId()));
     }
 
     @Operation(summary = "发布动态评论或回复")
@@ -182,7 +183,7 @@ public class FeedController extends BaseController
             @Valid @RequestBody FeedCommentRequest request)
     {
         AjaxResult result = success();
-        result.put("commentId", feedCommentService.createComment(feedId, getUserId(), request));
+        result.put("commentId", feedCommentService.createComment(feedId, AppSecurityUtils.getAppUserId(), request));
         return result;
     }
 
@@ -192,7 +193,7 @@ public class FeedController extends BaseController
     public AjaxResult deleteComment(@Parameter(required = true) @PathVariable @Positive Long feedId,
             @Parameter(required = true) @PathVariable @Positive Long commentId)
     {
-        feedCommentService.deleteComment(feedId, commentId, getUserId());
+        feedCommentService.deleteComment(feedId, commentId, AppSecurityUtils.getAppUserId());
         return success();
     }
 
@@ -202,7 +203,7 @@ public class FeedController extends BaseController
     public AjaxResult likeComment(@Parameter(required = true) @PathVariable @Positive Long feedId,
             @Parameter(required = true) @PathVariable @Positive Long commentId)
     {
-        feedCommentService.likeComment(feedId, commentId, getUserId());
+        feedCommentService.likeComment(feedId, commentId, AppSecurityUtils.getAppUserId());
         return success();
     }
 
@@ -212,7 +213,7 @@ public class FeedController extends BaseController
     public AjaxResult unlikeComment(@Parameter(required = true) @PathVariable @Positive Long feedId,
             @Parameter(required = true) @PathVariable @Positive Long commentId)
     {
-        feedCommentService.unlikeComment(feedId, commentId, getUserId());
+        feedCommentService.unlikeComment(feedId, commentId, AppSecurityUtils.getAppUserId());
         return success();
     }
 }

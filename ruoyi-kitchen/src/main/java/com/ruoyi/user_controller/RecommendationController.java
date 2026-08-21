@@ -1,5 +1,6 @@
-package com.ruoyi.controller;
+package com.ruoyi.user_controller;
 
+import com.mashang.service.utils.AppSecurityUtils;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.core.page.TableSupport;
@@ -38,7 +39,7 @@ public class RecommendationController extends BaseController
     @PostMapping("/behaviors")
     public AjaxResult recordBehaviors(@Valid @RequestBody RecommendationBehaviorBatchRequest request)
     {
-        recommendationService.recordBehaviors(getUserId(), request);
+        recommendationService.recordBehaviors(AppSecurityUtils.getAppUserId(), request);
         return success();
     }
 
@@ -50,7 +51,7 @@ public class RecommendationController extends BaseController
     {
         int pageNum = TableSupport.getPageDomain().getPageNum();
         int pageSize = TableSupport.getPageDomain().getPageSize();
-        RecommendationPage<RecipeResponse> page = recipeService.listRecommended(getUserId(), query, pageNum, pageSize,
+        RecommendationPage<RecipeResponse> page = recipeService.listRecommended(AppSecurityUtils.getAppUserId(), query, pageNum, pageSize,
                 recommendationRequestId, cursor);
         return new RecommendationTableDataInfo<>(page);
     }

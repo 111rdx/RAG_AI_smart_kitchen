@@ -25,7 +25,8 @@ public class AppSecurityConfig {
                         "/kitchen/banners/**","/kitchen/users/**","/kitchen/reports/**",
                         "/kitchen/conversations/**","/kitchen/feeds/**","/kitchen/groups/**",
                         "/kitchen/notifications/**","/kitchen/notification-preferences/**",
-                        "/kitchen/recipes/**","/kitchen/recommendations/**","/kitchen/blacklist/**")
+                        "/kitchen/recipes/**","/kitchen/recommendations/**","/kitchen/blacklist/**",
+                "/kitchen/categories")
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth

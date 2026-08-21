@@ -1,5 +1,6 @@
 package com.ruoyi.user_controller;
 
+import com.mashang.service.utils.AppSecurityUtils;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
@@ -32,7 +33,7 @@ public class ContentReportController extends BaseController
     public AjaxResult create(@Valid @RequestBody ContentReportRequest request)
     {
         AjaxResult result = success();
-        result.put("reportId", reportService.create(getUserId(), request));
+        result.put("reportId", reportService.create(AppSecurityUtils.getAppUserId(), request));
         return result;
     }
 
@@ -41,6 +42,6 @@ public class ContentReportController extends BaseController
     public TableDataInfo mine()
     {
         startPage();
-        return getDataTable(reportService.listMine(getUserId()));
+        return getDataTable(reportService.listMine(AppSecurityUtils.getAppUserId()));
     }
 }

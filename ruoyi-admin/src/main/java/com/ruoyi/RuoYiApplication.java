@@ -1,10 +1,17 @@
 package com.ruoyi;
 
 import org.mybatis.spring.annotation.MapperScan;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.ollama.OllamaChatModel;
+import org.springframework.ai.ollama.api.OllamaApi;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.Primary;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
@@ -32,5 +39,11 @@ public class RuoYiApplication
                  |_| |_| |_|\\__,_|___/_| |_|\\__,_|_| |_|\\__, |  \\___|_|\\___|\\__,_|_|  |_| |_|_|_| |_|\\__, |
                                                          __/ |                                        __/ |
                                                         |___/                                        |___/\s""");
+    }
+    @Bean
+    public ChatClient.Builder chatClientBuilder(
+            @Qualifier("ollamaChatModel") ChatModel chatModel
+    ) {
+        return ChatClient.builder(chatModel);
     }
 }

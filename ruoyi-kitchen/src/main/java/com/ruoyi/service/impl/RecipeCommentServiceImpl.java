@@ -8,11 +8,13 @@ import com.ruoyi.domain.vo.RecipeRecord;
 import com.ruoyi.enums.community.CommentStatus;
 import com.ruoyi.enums.community.ContentActionType;
 import com.ruoyi.enums.community.ContentTargetType;
+import com.ruoyi.enums.search.SearchAggregateType;
 import com.ruoyi.mapper.ContentCommentMapper;
 import com.ruoyi.mapper.ContentInteractionMapper;
 import com.ruoyi.mapper.RecipeMapper;
 import com.ruoyi.service.INotificationService;
 import com.ruoyi.service.IRecipeCommentService;
+import com.ruoyi.service.ISearchIndexOutboxService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +35,7 @@ public class RecipeCommentServiceImpl implements IRecipeCommentService
     private final ContentCommentMapper commentMapper;
     private final ContentInteractionMapper interactionMapper;
     private final INotificationService notificationService;
+    private final ISearchIndexOutboxService searchOutboxService;
 
     @Override
     public List<RecipeCommentResponse> listComments(Long recipeId, Long userId)
@@ -77,6 +80,7 @@ public class RecipeCommentServiceImpl implements IRecipeCommentService
         }
         commentMapper.insert(comment);
         recipeMapper.increaseCommentCount(recipeId);
+        searchOutboxService.enqueue(SearchAggregateType.RECIPE, recipeId);
         Long recipientId = comment.getReplyUserId() == null ? recipe.getAuthorId() : comment.getReplyUserId();
         if (!userId.equals(recipientId))
         {
@@ -100,6 +104,7 @@ public class RecipeCommentServiceImpl implements IRecipeCommentService
         if (hiddenCount > 0)
         {
             recipeMapper.decreaseCommentCount(recipeId, hiddenCount);
+            searchOutboxService.enqueue(SearchAggregateType.RECIPE, recipeId);
         }
     }
 

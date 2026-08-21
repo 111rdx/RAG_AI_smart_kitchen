@@ -13,6 +13,8 @@ import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/aiChat")
 @Tag(name = "AI交流")
@@ -47,7 +49,7 @@ public class AiChatController {
     @Operation(summary = "对话日志详情")
     @GetMapping("/logs/{logId}")
     public AjaxResult logDetail(@PathVariable Long logId) {
-        AiChatLog log = aiChatService.getLogDetail(logId);
+        Map<String, Object> log = aiChatService.getLogDetailWithUserName(logId);
         return log != null ? AjaxResult.success(log) : AjaxResult.error("记录不存在");
     }
 

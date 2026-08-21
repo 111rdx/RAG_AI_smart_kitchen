@@ -8,8 +8,10 @@ import com.ruoyi.domain.vo.RecipeCategoryResponse;
 import com.ruoyi.enums.common.CodeValue;
 import com.ruoyi.enums.community.CategoryStatus;
 import com.ruoyi.mapper.RecipeCategoryMapper;
+import com.ruoyi.enums.search.SearchAggregateType;
 import com.ruoyi.mapping.RecipeCategoryMapping;
 import com.ruoyi.service.IRecipeCategoryService;
+import com.ruoyi.service.ISearchIndexOutboxService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
@@ -26,6 +28,7 @@ public class RecipeCategoryServiceImpl implements IRecipeCategoryService
 
     private final RecipeCategoryMapper categoryMapper;
     private final RecipeCategoryMapping categoryMapping;
+    private final ISearchIndexOutboxService searchOutboxService;
 
     @Override
     public List<RecipeCategoryResponse> listEnabled()
@@ -80,6 +83,7 @@ public class RecipeCategoryServiceImpl implements IRecipeCategoryService
         }
         applyRequest(category, request, false);
         categoryMapper.updateById(category);
+        searchOutboxService.enqueue(SearchAggregateType.CATEGORY, categoryId);
     }
 
     @Transactional(rollbackFor = Exception.class)

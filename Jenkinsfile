@@ -25,9 +25,9 @@ pipeline {
                         string(credentialsId: 'server-396-elasticsearch-password', variable: 'ELASTICSEARCH_PASSWORD')
                     ]) {
                         sh '''
-                            docker compose -f compose.yml -f compose.prod.yml up -d --build redis rabbitmq elasticsearch
-                            docker compose -f compose.yml -f compose.prod.yml up -d --build app
-                            docker compose -f compose.yml -f compose.prod.yml ps
+                            docker compose -f compose.yml -f compose.app.yml -f compose.prod.yml up -d --build redis rabbitmq elasticsearch
+                            docker compose -f compose.yml -f compose.app.yml -f compose.prod.yml up -d --build app
+                            docker compose -f compose.yml -f compose.app.yml -f compose.prod.yml ps
                         '''
                     }
                 }

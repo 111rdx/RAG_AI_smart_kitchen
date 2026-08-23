@@ -34,7 +34,8 @@ public class JwtAuthenticationTokenFilter extends OncePerRequestFilter
     {
         String uri = request.getRequestURI();
         // app接口直接跳过原生token解析
-        if(uri.startsWith("/msUserUser/") || uri.startsWith("/msSignUser/")){
+        if(uri.startsWith("/msUserUser/")
+                || uri.startsWith("/msSignUser/")){
             chain.doFilter(request, response);
             return;
         }

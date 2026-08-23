@@ -3,18 +3,15 @@ package com.mashang.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mashang.domain.create.MsSignCreate;
 import com.mashang.domain.entity.MsSign;
-import com.mashang.domain.entity.MsUser;
 import com.mashang.domain.vo.MsSignHomeVo;
 import com.mashang.domain.vo.MsSignVo;
 import com.mashang.mapping.MsSignMapping;
 import com.mashang.service.IMsSignService;
-import com.mashang.service.IMsUserService;
+import com.mashang.service.utils.AppSecurityUtils;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.R;
 import com.ruoyi.common.core.domain.entity.SysUser;
-import com.ruoyi.common.core.page.TableDataInfo;
 import com.ruoyi.common.utils.DateUtils;
-import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.system.service.ISysUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -38,10 +35,10 @@ public class MsSignUserController extends BaseController {
 
     @Operation(summary = "打卡首页(用户端)", description = "首页展示打卡参数")
     @GetMapping("/userList")
-    public R<MsSignHomeVo> userList(@Validated Long userId) {
-        Page<MsSignVo> page = msSignService.page(userId);
-        Integer monthSignDay = msSignService.getMonthSignDay(userId);
-        Integer continueSignDay = msSignService.getContinueSignDay(userId);
+    public R<MsSignHomeVo> userList() {
+        Page<MsSignVo> page = msSignService.page(AppSecurityUtils.getAppUserId());
+        Integer monthSignDay = msSignService.getMonthSignDay(AppSecurityUtils.getAppUserId());
+        Integer continueSignDay = msSignService.getContinueSignDay(AppSecurityUtils.getAppUserId());
 
         MsSignHomeVo homeVo = new MsSignHomeVo();
         homeVo.setRecords(page.getRecords());
@@ -55,10 +52,10 @@ public class MsSignUserController extends BaseController {
     @PostMapping("/create")
     public R<MsSignCreate> create(@RequestBody @Validated MsSignCreate msSignCreate) {
         MsSign create = MsSignMapping.INSTANCE.toCreate(msSignCreate);
-        SysUser user = sysUserService.selectUserById(msSignCreate.getUserId());
+        SysUser user = sysUserService.selectUserById(AppSecurityUtils.getAppUserId());
         //获取创建人
-        create.setCreateBy(user.getUserName());
-        create.setUpdateBy(user.getUserName());
+        create.setCreateBy(user.getNickName());
+        create.setUpdateBy(user.getNickName());
         //获取创建时间
         long milliTs = System.currentTimeMillis();
         Date fullDate = new Date(milliTs);

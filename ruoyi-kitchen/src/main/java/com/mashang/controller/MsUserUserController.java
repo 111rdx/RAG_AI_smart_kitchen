@@ -59,8 +59,8 @@ public class MsUserUserController extends BaseController {
 
     @Operation(summary = "用户首页(用户端)", description = "首页展示用户参数")
     @GetMapping("/userList")
-    public R<MsUserUserVo> userDetails(@RequestParam @Validated Long userId) {
-        SysUser user = sysUserService.selectUserById(userId);
+    public R<MsUserUserVo> userDetails() {
+        SysUser user = sysUserService.selectUserById(AppSecurityUtils.getAppUserId());
         MsUserUserVo vo = MsUserMapping.INSTANCE.toUserVo(user);
         return R.ok(vo);
     }
@@ -147,7 +147,7 @@ public class MsUserUserController extends BaseController {
     @Operation(summary = "退出登录")
     @PostMapping("/logout")
     public AjaxResult logout(HttpServletRequest request) {
-        String token = request.getHeader("App-Authorization");
+        String token = request.getHeader("Authorization");
 
         if (token != null && token.startsWith("Bearer ")) {
             token = token.substring(7);

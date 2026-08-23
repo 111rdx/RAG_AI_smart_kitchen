@@ -38,6 +38,7 @@ public class MsReportUserController extends BaseController {
     public TableDataInfo<MsReportUserVo> userList(PageQuery pageQuery, String status) {
         //首页参数
         LambdaQueryWrapper<MsReport> lqw = new LambdaQueryWrapper<>();
+        lqw.eq(MsReport::getReporterId,AppSecurityUtils.getAppUserId());
         lqw.like(StringUtils.isNotEmpty(status),MsReport::getStatus,status);
         //根据创建时间倒序排列（Desc倒序，Asc正序）
         lqw.orderByDesc(MsReport::getCreateTime);
@@ -48,8 +49,8 @@ public class MsReportUserController extends BaseController {
 
     @Operation(summary = "举报详情(用户端)", description = "根据ID查询单条举报完整信息")
     @GetMapping("/userDetails")
-    public R<MsReportUserDetail> userDetails(@RequestParam @Validated Long reporterId) {
-        MsReport report = msReportService.getById(reporterId);
+    public R<MsReportUserDetail> userDetails() {
+        MsReport report = msReportService.getById(AppSecurityUtils.getAppUserId());
         MsReportUserDetail detail = MsReportMapping.INSTANCE.toUserDetail(report);
         return R.ok(detail);
     }

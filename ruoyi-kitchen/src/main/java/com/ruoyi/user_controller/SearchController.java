@@ -1,5 +1,6 @@
 package com.ruoyi.user_controller;
 
+import com.mashang.service.utils.AppSecurityUtils;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.core.page.TableDataInfo;
@@ -32,14 +33,14 @@ public class SearchController extends BaseController
     @GetMapping("/history")
     public AjaxResult history(@RequestParam(defaultValue = "10") @Min(1) @Max(20) int limit)
     {
-        return success(searchService.history(getUserId(), limit));
+        return success(searchService.history(AppSecurityUtils.getAppUserId(), limit));
     }
 
     @Operation(summary = "清空我的搜索历史")
     @DeleteMapping("/history")
     public AjaxResult clearHistory()
     {
-        searchService.clearHistory(getUserId());
+        searchService.clearHistory(AppSecurityUtils.getAppUserId());
         return success();
     }
 

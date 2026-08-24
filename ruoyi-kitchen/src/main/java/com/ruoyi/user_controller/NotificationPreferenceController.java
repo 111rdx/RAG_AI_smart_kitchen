@@ -1,5 +1,6 @@
 package com.ruoyi.user_controller;
 
+import com.mashang.service.utils.AppSecurityUtils;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.domain.dto.NotificationPreferenceRequest;
@@ -22,14 +23,14 @@ public class NotificationPreferenceController extends BaseController
     @GetMapping
     public AjaxResult get()
     {
-        return success(preferenceService.get(getUserId()));
+        return success(preferenceService.get(AppSecurityUtils.getAppUserId()));
     }
 
     @Operation(summary = "更新通知设置")
     @PutMapping
     public AjaxResult update(@Valid @RequestBody NotificationPreferenceRequest request)
     {
-        preferenceService.update(getUserId(), request);
+        preferenceService.update(AppSecurityUtils.getAppUserId(), request);
         return success();
     }
 }

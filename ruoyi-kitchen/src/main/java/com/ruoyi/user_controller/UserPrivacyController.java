@@ -1,5 +1,6 @@
 package com.ruoyi.user_controller;
 
+import com.mashang.service.utils.AppSecurityUtils;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.service.IUserPrivacyService;
@@ -31,7 +32,7 @@ public class UserPrivacyController extends BaseController
     @PostMapping("/{userId}")
     public AjaxResult block(@Parameter(required = true) @PathVariable @Positive Long userId)
     {
-        privacyService.block(getUserId(), userId);
+        privacyService.block(AppSecurityUtils.getAppUserId(), userId);
         return success();
     }
 
@@ -39,7 +40,7 @@ public class UserPrivacyController extends BaseController
     @DeleteMapping("/{userId}")
     public AjaxResult unblock(@Parameter(required = true) @PathVariable @Positive Long userId)
     {
-        privacyService.unblock(getUserId(), userId);
+        privacyService.unblock(AppSecurityUtils.getAppUserId(), userId);
         return success();
     }
 }

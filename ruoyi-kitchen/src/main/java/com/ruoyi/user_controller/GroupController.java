@@ -1,5 +1,6 @@
 package com.ruoyi.user_controller;
 
+import com.mashang.service.utils.AppSecurityUtils;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
@@ -32,7 +33,7 @@ public class GroupController extends BaseController
     public AjaxResult create(@Valid @RequestBody CreateGroupRequest request)
     {
         AjaxResult result = success();
-        result.put("conversationId", messageService.createGroup(getUserId(), request));
+        result.put("conversationId", messageService.createGroup(AppSecurityUtils.getAppUserId(), request));
         return result;
     }
 
@@ -40,7 +41,7 @@ public class GroupController extends BaseController
     @GetMapping("/{conversationId}/members")
     public AjaxResult members(@Parameter(required = true) @PathVariable @Positive Long conversationId)
     {
-        return success(messageService.listMembers(getUserId(), conversationId));
+        return success(messageService.listMembers(AppSecurityUtils.getAppUserId(), conversationId));
     }
 
     @Operation(summary = "邀请群成员")
@@ -49,7 +50,7 @@ public class GroupController extends BaseController
     public AjaxResult addMembers(@Parameter(required = true) @PathVariable @Positive Long conversationId,
             @Valid @RequestBody MemberIdsRequest request)
     {
-        messageService.addMembers(getUserId(), conversationId, request.getMemberIds());
+        messageService.addMembers(AppSecurityUtils.getAppUserId(), conversationId, request.getMemberIds());
         return success();
     }
 
@@ -59,7 +60,7 @@ public class GroupController extends BaseController
     public AjaxResult removeMember(@Parameter(required = true) @PathVariable @Positive Long conversationId,
             @Parameter(required = true) @PathVariable @Positive Long memberId)
     {
-        messageService.removeMember(getUserId(), conversationId, memberId);
+        messageService.removeMember(AppSecurityUtils.getAppUserId(), conversationId, memberId);
         return success();
     }
 
@@ -67,7 +68,7 @@ public class GroupController extends BaseController
     @PostMapping("/{conversationId}/leave")
     public AjaxResult leave(@Parameter(required = true) @PathVariable @Positive Long conversationId)
     {
-        messageService.leave(getUserId(), conversationId);
+        messageService.leave(AppSecurityUtils.getAppUserId(), conversationId);
         return success();
     }
 
@@ -76,7 +77,7 @@ public class GroupController extends BaseController
     public AjaxResult changeAdministrator(@Parameter(required = true) @PathVariable @Positive Long conversationId,
             @Parameter(required = true) @PathVariable @Positive Long memberId, @RequestParam boolean enabled)
     {
-        messageService.changeAdministrator(getUserId(), conversationId, memberId, enabled);
+        messageService.changeAdministrator(AppSecurityUtils.getAppUserId(), conversationId, memberId, enabled);
         return success();
     }
 
@@ -84,7 +85,7 @@ public class GroupController extends BaseController
     @GetMapping("/{conversationId}/announcements")
     public AjaxResult announcements(@Parameter(required = true) @PathVariable @Positive Long conversationId)
     {
-        return success(messageService.listAnnouncements(getUserId(), conversationId));
+        return success(messageService.listAnnouncements(AppSecurityUtils.getAppUserId(), conversationId));
     }
 
     @Operation(summary = "发布群公告")
@@ -94,7 +95,7 @@ public class GroupController extends BaseController
             @Valid @RequestBody AnnouncementRequest request)
     {
         AjaxResult result = success();
-        result.put("announcementId", messageService.createAnnouncement(getUserId(), conversationId, request));
+        result.put("announcementId", messageService.createAnnouncement(AppSecurityUtils.getAppUserId(), conversationId, request));
         return result;
     }
 
@@ -103,7 +104,7 @@ public class GroupController extends BaseController
     public AjaxResult updateAnnouncement(@Parameter(required = true) @PathVariable @Positive Long conversationId,
             @Parameter(required = true) @PathVariable @Positive Long announcementId, @Valid @RequestBody AnnouncementRequest request)
     {
-        messageService.updateAnnouncement(getUserId(), conversationId, announcementId, request);
+        messageService.updateAnnouncement(AppSecurityUtils.getAppUserId(), conversationId, announcementId, request);
         return success();
     }
 
@@ -112,7 +113,7 @@ public class GroupController extends BaseController
     public AjaxResult deleteAnnouncement(@Parameter(required = true) @PathVariable @Positive Long conversationId,
             @Parameter(required = true) @PathVariable @Positive Long announcementId)
     {
-        messageService.deleteAnnouncement(getUserId(), conversationId, announcementId);
+        messageService.deleteAnnouncement(AppSecurityUtils.getAppUserId(), conversationId, announcementId);
         return success();
     }
 
@@ -121,7 +122,7 @@ public class GroupController extends BaseController
     public AjaxResult markAnnouncementRead(@Parameter(required = true) @PathVariable @Positive Long conversationId,
             @Parameter(required = true) @PathVariable @Positive Long announcementId)
     {
-        messageService.markAnnouncementRead(getUserId(), conversationId, announcementId);
+        messageService.markAnnouncementRead(AppSecurityUtils.getAppUserId(), conversationId, announcementId);
         return success();
     }
 
@@ -130,7 +131,7 @@ public class GroupController extends BaseController
     @Log(title = "解散群聊", businessType = BusinessType.DELETE)
     public AjaxResult disband(@Parameter(required = true) @PathVariable @Positive Long conversationId)
     {
-        messageService.disbandByOwner(getUserId(), conversationId);
+        messageService.disbandByOwner(AppSecurityUtils.getAppUserId(), conversationId);
         return success();
     }
 }

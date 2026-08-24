@@ -1,5 +1,6 @@
 package com.ruoyi.user_controller;
 
+import com.mashang.service.utils.AppSecurityUtils;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
@@ -48,7 +49,7 @@ public class RecipeController extends BaseController
             return getDataTable(result.getRows(), result.getTotal());
         }
         startPage();
-        return getDataTable(recipeService.listPublic(getUserId(), query));
+        return getDataTable(recipeService.listPublic(AppSecurityUtils.getAppUserId(), query));
     }
 
     /** 查询公开菜谱详情。 */
@@ -56,7 +57,7 @@ public class RecipeController extends BaseController
     @GetMapping("/{recipeId}")
     public AjaxResult detail(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId)
     {
-        return success(recipeService.getPublic(getUserId(), recipeId));
+        return success(recipeService.getPublic(AppSecurityUtils.getAppUserId(), recipeId));
     }
 
     /** 获取客户端分享所需的标准化元数据。 */
@@ -73,7 +74,7 @@ public class RecipeController extends BaseController
     public TableDataInfo favorites(@Valid RecipeQuery query)
     {
         startPage();
-        return getDataTable(recipeService.listFavorites(getUserId(), query));
+        return getDataTable(recipeService.listFavorites(AppSecurityUtils.getAppUserId(), query));
     }
 
     /** 点赞菜谱。 */
@@ -82,7 +83,7 @@ public class RecipeController extends BaseController
     @Log(title = "菜谱点赞", businessType = BusinessType.UPDATE)
     public AjaxResult like(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId)
     {
-        recipeService.like(recipeId, getUserId());
+        recipeService.like(recipeId, AppSecurityUtils.getAppUserId());
         return success();
     }
 
@@ -92,7 +93,7 @@ public class RecipeController extends BaseController
     @Log(title = "菜谱点赞", businessType = BusinessType.UPDATE)
     public AjaxResult unlike(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId)
     {
-        recipeService.unlike(recipeId, getUserId());
+        recipeService.unlike(recipeId, AppSecurityUtils.getAppUserId());
         return success();
     }
 
@@ -102,7 +103,7 @@ public class RecipeController extends BaseController
     @Log(title = "菜谱收藏", businessType = BusinessType.INSERT)
     public AjaxResult favorite(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId)
     {
-        recipeService.favorite(recipeId, getUserId());
+        recipeService.favorite(recipeId, AppSecurityUtils.getAppUserId());
         return success();
     }
 
@@ -112,7 +113,7 @@ public class RecipeController extends BaseController
     @Log(title = "菜谱收藏", businessType = BusinessType.DELETE)
     public AjaxResult unfavorite(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId)
     {
-        recipeService.unfavorite(recipeId, getUserId());
+        recipeService.unfavorite(recipeId, AppSecurityUtils.getAppUserId());
         return success();
     }
 
@@ -122,7 +123,7 @@ public class RecipeController extends BaseController
     public TableDataInfo comments(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId)
     {
         startPage();
-        return getDataTable(recipeCommentService.listComments(recipeId, getUserId()));
+        return getDataTable(recipeCommentService.listComments(recipeId, AppSecurityUtils.getAppUserId()));
     }
 
     /** 发布菜谱评论或回复。 */
@@ -133,7 +134,7 @@ public class RecipeController extends BaseController
             @Valid @RequestBody RecipeCommentRequest request)
     {
         AjaxResult result = success();
-        result.put("commentId", recipeCommentService.createComment(recipeId, getUserId(), request));
+        result.put("commentId", recipeCommentService.createComment(recipeId, AppSecurityUtils.getAppUserId(), request));
         return result;
     }
 
@@ -144,7 +145,7 @@ public class RecipeController extends BaseController
     public AjaxResult deleteComment(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId,
             @Parameter(description = "评论ID", required = true) @PathVariable @Positive Long commentId)
     {
-        recipeCommentService.deleteComment(recipeId, commentId, getUserId());
+        recipeCommentService.deleteComment(recipeId, commentId, AppSecurityUtils.getAppUserId());
         return success();
     }
 
@@ -155,7 +156,7 @@ public class RecipeController extends BaseController
     public AjaxResult likeComment(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId,
             @Parameter(description = "评论ID", required = true) @PathVariable @Positive Long commentId)
     {
-        recipeCommentService.likeComment(recipeId, commentId, getUserId());
+        recipeCommentService.likeComment(recipeId, commentId, AppSecurityUtils.getAppUserId());
         return success();
     }
 
@@ -166,7 +167,7 @@ public class RecipeController extends BaseController
     public AjaxResult unlikeComment(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId,
             @Parameter(description = "评论ID", required = true) @PathVariable @Positive Long commentId)
     {
-        recipeCommentService.unlikeComment(recipeId, commentId, getUserId());
+        recipeCommentService.unlikeComment(recipeId, commentId, AppSecurityUtils.getAppUserId());
         return success();
     }
 
@@ -176,7 +177,7 @@ public class RecipeController extends BaseController
     public TableDataInfo mine(@Valid RecipeQuery query)
     {
         startPage();
-        return getDataTable(recipeService.listMine(getUserId(), query));
+        return getDataTable(recipeService.listMine(AppSecurityUtils.getAppUserId(), query));
     }
 
     /** 查询当前用户的菜谱详情。 */
@@ -184,7 +185,7 @@ public class RecipeController extends BaseController
     @GetMapping("/me/{recipeId}")
     public AjaxResult myDetail(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId)
     {
-        return success(recipeService.getMine(recipeId, getUserId()));
+        return success(recipeService.getMine(recipeId, AppSecurityUtils.getAppUserId()));
     }
 
     /** 保存菜谱草稿。 */
@@ -194,7 +195,7 @@ public class RecipeController extends BaseController
     public AjaxResult createDraft(@Valid @RequestBody RecipeSaveRequest request)
     {
         AjaxResult result = success();
-        result.put("recipeId", recipeService.createDraft(getUserId(), request));
+        result.put("recipeId", recipeService.createDraft(AppSecurityUtils.getAppUserId(), request));
         return result;
     }
 
@@ -205,7 +206,7 @@ public class RecipeController extends BaseController
     public AjaxResult updateDraft(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId,
             @Valid @RequestBody RecipeSaveRequest request)
     {
-        recipeService.updateDraft(recipeId, getUserId(), request);
+        recipeService.updateDraft(recipeId, AppSecurityUtils.getAppUserId(), request);
         return success();
     }
 
@@ -215,7 +216,7 @@ public class RecipeController extends BaseController
     @Log(title = "菜谱提交审核", businessType = BusinessType.UPDATE)
     public AjaxResult submit(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId)
     {
-        recipeService.submit(recipeId, getUserId());
+        recipeService.submit(recipeId, AppSecurityUtils.getAppUserId());
         return success();
     }
 
@@ -225,7 +226,7 @@ public class RecipeController extends BaseController
     @Log(title = "我的菜谱", businessType = BusinessType.DELETE)
     public AjaxResult delete(@Parameter(description = "菜谱ID", required = true) @PathVariable @Positive Long recipeId)
     {
-        recipeService.deleteMine(recipeId, getUserId());
+        recipeService.deleteMine(recipeId, AppSecurityUtils.getAppUserId());
         return success();
     }
 }

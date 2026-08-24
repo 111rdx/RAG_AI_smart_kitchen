@@ -36,6 +36,7 @@ import com.ruoyi.service.IRecipeCategoryService;
 import com.ruoyi.service.IRecipeService;
 import com.ruoyi.service.IRecipeSearchEngine;
 import com.ruoyi.service.ISearchIndexOutboxService;
+import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
 import lombok.RequiredArgsConstructor;
@@ -563,25 +564,37 @@ public class RecipeServiceImpl implements IRecipeService
     private List<RecipeResponse> toResponses(List<RecipeRecord> records, Long userId)
     {
         List<RecipeResponse> responses = records.stream().map(this::toResponse).toList();
-        if (responses.isEmpty() || userId == null)
+        if (!responses.isEmpty() && userId != null)
+        {
+            Set<Long> recipeIds = new HashSet<>();
+            for (RecipeResponse response : responses)
+            {
+                recipeIds.add(response.getRecipeId());
+            }
+            Set<Long> likedRecipeIds = interactionMapper.selectTargetIds(userId, ContentTargetType.RECIPE.getValue(),
+                    ContentActionType.LIKE.getValue(), recipeIds);
+            Set<Long> favoritedRecipeIds = interactionMapper.selectTargetIds(userId, ContentTargetType.RECIPE.getValue(),
+                    ContentActionType.FAVORITE.getValue(), recipeIds);
+            for (RecipeResponse response : responses)
+            {
+                response.setLiked(likedRecipeIds.contains(response.getRecipeId()));
+                response.setFavorited(favoritedRecipeIds.contains(response.getRecipeId()));
+            }
+        }
+        return preservePage(records, responses);
+    }
+
+    /** 保留 PageHelper 查询的总数，避免 DTO 转换后总数退化为当前页记录数。 */
+    private List<RecipeResponse> preservePage(List<RecipeRecord> records, List<RecipeResponse> responses)
+    {
+        if (!(records instanceof Page<?> sourcePage))
         {
             return responses;
         }
-        Set<Long> recipeIds = new HashSet<>();
-        for (RecipeResponse response : responses)
-        {
-            recipeIds.add(response.getRecipeId());
-        }
-        Set<Long> likedRecipeIds = interactionMapper.selectTargetIds(userId, ContentTargetType.RECIPE.getValue(),
-                ContentActionType.LIKE.getValue(), recipeIds);
-        Set<Long> favoritedRecipeIds = interactionMapper.selectTargetIds(userId, ContentTargetType.RECIPE.getValue(),
-                ContentActionType.FAVORITE.getValue(), recipeIds);
-        for (RecipeResponse response : responses)
-        {
-            response.setLiked(likedRecipeIds.contains(response.getRecipeId()));
-            response.setFavorited(favoritedRecipeIds.contains(response.getRecipeId()));
-        }
-        return responses;
+        Page<RecipeResponse> responsePage = new Page<>(sourcePage.getPageNum(), sourcePage.getPageSize(), sourcePage.isCount());
+        responsePage.setTotal(sourcePage.getTotal());
+        responsePage.addAll(responses);
+        return responsePage;
     }
 
     private List<RecipeIngredientRequest> readIngredients(String json)

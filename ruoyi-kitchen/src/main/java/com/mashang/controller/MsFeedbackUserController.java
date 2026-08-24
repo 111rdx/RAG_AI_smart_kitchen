@@ -45,6 +45,7 @@ public class MsFeedbackUserController extends BaseController {
     public TableDataInfo list(String status) {
         //首页参数
         LambdaQueryWrapper<MsFeedback> lqw = new LambdaQueryWrapper<>();
+        lqw.eq(MsFeedback::getUserId,AppSecurityUtils.getAppUserId());
         lqw.like(StringUtils.isNotEmpty(status), MsFeedback::getStatus, status);
         //根据创建时间倒序排列（Desc倒序，Asc正序）
         lqw.orderByDesc(MsFeedback::getCreateTime);

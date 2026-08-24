@@ -1,5 +1,6 @@
 package com.ruoyi.user_controller;
 
+import com.mashang.service.utils.AppSecurityUtils;
 import com.ruoyi.common.annotation.Anonymous;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.core.domain.entity.SysUser;
@@ -29,8 +30,7 @@ public class AiChatController {
     public Flux<String> chatStream(@RequestParam(value = "message", defaultValue = "你好") String message) {
         Long userId = null;
         try {
-            SysUser user = SecurityUtils.getLoginUser().getUser();
-            userId = user.getUserId();
+            userId = AppSecurityUtils.getAppUserId();
         } catch (Exception e) {
             userId = -1L;
         }

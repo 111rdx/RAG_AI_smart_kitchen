@@ -109,7 +109,8 @@ public class SecurityConfig {
                                     "/kitchen/conversations/**","/kitchen/feeds/**","/kitchen/groups/**",
                                     "/kitchen/notifications/**","/kitchen/notification-preferences/**",
                                     "/kitchen/recipes/**","/kitchen/recommendations/**","/kitchen/blacklist/**",
-                                    "/kitchen/categories","/kitchen/search").permitAll()
+                                    "/kitchen/categories","/kitchen/search","/aiChat/**","/aiImage/**",
+                                    "/aiImage/log/**","/aiModel/**","/aiRag/**").permitAll()
                             // 除上面外的所有请求全部需要鉴权认证
                             .anyRequest().authenticated();
                 })

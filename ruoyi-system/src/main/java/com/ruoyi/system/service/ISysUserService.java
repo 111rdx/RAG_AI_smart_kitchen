@@ -5,13 +5,14 @@ import java.util.List;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ruoyi.common.core.domain.entity.SysUser;
+import org.springframework.stereotype.Repository;
 
 /**
  * 用户 业务层
  * 
  * @author ruoyi
  */
-public interface ISysUserService extends IService<SysUser>
+public interface ISysUserService
 {
     /**
      * 根据条件分页查询用户列表

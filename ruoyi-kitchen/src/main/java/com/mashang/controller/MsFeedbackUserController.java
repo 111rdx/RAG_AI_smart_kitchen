@@ -42,7 +42,7 @@ public class MsFeedbackUserController extends BaseController {
 
     @Operation(summary = "反馈首页", description = "首页展示反馈参数")
     @GetMapping("/list")
-    public TableDataInfo list(String status) {
+    public TableDataInfo<MsFeedbackVo> list(String status) {
         //首页参数
         LambdaQueryWrapper<MsFeedback> lqw = new LambdaQueryWrapper<>();
         lqw.eq(MsFeedback::getUserId,AppSecurityUtils.getAppUserId());

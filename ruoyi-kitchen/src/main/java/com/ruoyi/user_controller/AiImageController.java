@@ -86,7 +86,7 @@ public class AiImageController {
     @Transactional
     public AjaxResult recognizeImage(@RequestParam("file") MultipartFile file) {
         try {
-            Long userId = getCurrentUserId();
+            Long userId = AppSecurityUtils.getAppUserId();
 
             String imageUrl = null;
             try {
@@ -156,6 +156,13 @@ public class AiImageController {
     @Anonymous
     public ResponseEntity<?> recognizeImageStream(@RequestParam("file") MultipartFile file) {
         try {
+            Long userIdTemp;
+            try {
+                userIdTemp = AppSecurityUtils.getAppUserId();
+            } catch (Exception e) {
+                userIdTemp = -1L;
+            }
+            final Long userId = userIdTemp;
             final Long userId = getCurrentUserId();
 
             String imageUrlTemp = null;
@@ -245,7 +252,7 @@ public class AiImageController {
     @Operation(summary = "查询识别记录")
     @GetMapping("/record/{id}")
     public AjaxResult getRecord(@PathVariable Long id) {
-        Long userId = getCurrentUserId();
+        Long userId = SecurityUtils.getUserId();
         FoodRecognition record = aiImageService.lambdaQuery()
                 .eq(FoodRecognition::getId, id)
                 .eq(FoodRecognition::getUserId, userId)
@@ -266,7 +273,7 @@ public class AiImageController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Integer status) {
 
-        Long userId = getCurrentUserId();
+        Long userId = SecurityUtils.getUserId();
         Page<FoodRecognition> page = new Page<>(pageNum, pageSize);
         LambdaQueryWrapper<FoodRecognition> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(FoodRecognition::getUserId, userId);
@@ -288,7 +295,7 @@ public class AiImageController {
     @Operation(summary = "识图统计")
     @GetMapping("/statistics")
     public AjaxResult getStatistics() {
-        Long userId = getCurrentUserId();
+        Long userId = SecurityUtils.getUserId();
 
         long total = aiImageService.count(new LambdaQueryWrapper<FoodRecognition>()
                 .eq(FoodRecognition::getUserId, userId));
@@ -314,7 +321,7 @@ public class AiImageController {
     @PutMapping("/record")
     @Transactional
     public AjaxResult updateRecord(@RequestBody FoodRecognition record) {
-        Long userId = getCurrentUserId();
+        Long userId = SecurityUtils.getUserId();
 
         boolean success = aiImageService.lambdaUpdate()
                 .eq(FoodRecognition::getId, record.getId())
@@ -335,7 +342,7 @@ public class AiImageController {
     @DeleteMapping("/record/{id}")
     @Transactional
     public AjaxResult deleteRecord(@PathVariable Long id) {
-        Long userId = getCurrentUserId();
+        Long userId = SecurityUtils.getUserId();
 
         boolean success = aiImageService.lambdaUpdate()
                 .eq(FoodRecognition::getId, id)

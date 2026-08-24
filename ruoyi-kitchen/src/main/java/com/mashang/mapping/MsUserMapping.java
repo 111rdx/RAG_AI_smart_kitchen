@@ -8,6 +8,8 @@ import com.ruoyi.common.core.domain.entity.SysUser;
 import org.mapstruct.Mapper;
 import org.mapstruct.factory.Mappers;
 
+import java.util.List;
+
 @Mapper
 public interface MsUserMapping {
 
@@ -16,6 +18,8 @@ public interface MsUserMapping {
     MsUserUserVo toUserVo(SysUser sysUser);
 
     MsUserVo toVo(SysUser sysUser);
+
+    List<MsUserVo> toVoList(List<SysUser> sysUserList);
 
     Page<MsUserVo> page(Page<SysUser> msUserPage);
 }

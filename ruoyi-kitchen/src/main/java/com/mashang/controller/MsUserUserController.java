@@ -1,19 +1,17 @@
 package com.mashang.controller;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.mashang.domain.dto.MsUserLoginByCodeDto;
 import com.mashang.domain.dto.MsUserLoginByPwdDto;
 import com.mashang.domain.dto.MsUserRegisterDto;
 import com.mashang.domain.dto.MsUserSendCodeDto;
-import com.mashang.domain.entity.AppLoginUser;
-import com.mashang.domain.entity.MsUser;
+import com.mashang.domain.entity.*;
 import com.mashang.domain.vo.AppLoginRespVo;
 import com.mashang.domain.vo.MsUserInfoVo;
 import com.mashang.domain.vo.MsUserUserVo;
 import com.mashang.mapper.MsUserMapper;
 import com.mashang.mapping.MsUserMapping;
-import com.mashang.service.AppTokenService;
-import com.mashang.service.IMsUserService;
-import com.mashang.service.MsUserAuthService;
+import com.mashang.service.*;
 import com.mashang.service.utils.AppSecurityUtils;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
@@ -44,6 +42,18 @@ public class MsUserUserController extends BaseController {
     @Autowired
     private ISysUserService sysUserService;
 
+    @Autowired
+    private IMsUserFollowService msUserFollowService;
+
+    @Autowired
+    private IMsContentInteractionService msContentInteractionService;
+
+    @Autowired
+    private IMsFeedService msFeedService;
+
+    @Autowired
+    private IMsRecipeService msRecipeService;
+
     private final RedisTemplate<String,String> redisTemplate;
 
     private static final String APP_SMS_CODE_KEY = "app:sms:code:";
@@ -62,6 +72,22 @@ public class MsUserUserController extends BaseController {
     public R<MsUserUserVo> userDetails() {
         SysUser user = sysUserService.selectUserById(AppSecurityUtils.getAppUserId());
         MsUserUserVo vo = MsUserMapping.INSTANCE.toUserVo(user);
+        LambdaQueryWrapper<MsUserFollow> lqw1 = new LambdaQueryWrapper<>();
+        LambdaQueryWrapper<MsUserFollow> lqw2 = new LambdaQueryWrapper<>();
+        LambdaQueryWrapper<MsContentInteraction> lqw3 = new LambdaQueryWrapper<>();
+        LambdaQueryWrapper<MsFeed> lqw4 = new LambdaQueryWrapper<>();
+        LambdaQueryWrapper<MsRecipe> lqw5 = new LambdaQueryWrapper<>();
+        lqw1.eq(MsUserFollow::getFollowerId, AppSecurityUtils.getAppUserId());
+        lqw2.eq(MsUserFollow::getFollowedId, AppSecurityUtils.getAppUserId());
+        lqw3.eq(MsContentInteraction::getUserId, AppSecurityUtils.getAppUserId());
+        lqw3.eq(MsContentInteraction::getActionType,"0");
+        lqw4.eq(MsFeed::getAuthorId, AppSecurityUtils.getAppUserId());
+        lqw5.eq(MsRecipe::getAuthorId, AppSecurityUtils.getAppUserId());
+        long count = msFeedService.count(lqw4) + msRecipeService.count(lqw5);
+        vo.setCollectCount(msUserFollowService.count(lqw1));
+        vo.setFansCount(msUserFollowService.count(lqw2));
+        vo.setLikeCount(msContentInteractionService.count(lqw3));
+        vo.setWorkCount(count);
         return R.ok(vo);
     }
     @Resource
@@ -175,7 +201,7 @@ public class MsUserUserController extends BaseController {
         return AjaxResult.success(vo);
     }
 
-    @Operation(summary = "导入头像·",description = "用于用户上传头像")
+    @Operation(summary = "导入头像",description = "用于用户上传头像")
     @PostMapping("/batchImage")
     public AjaxResult batchUploadImage(MultipartFile[] files) {
         if (files == null || files.length == 0) {
@@ -188,6 +214,10 @@ public class MsUserUserController extends BaseController {
                 String filePath = FileUploadUtils.upload("image", file);
                 String fullUrl = "/profile" + filePath;
                 urlList.add(fullUrl);
+                SysUser sysUser = sysUserService.selectUserById(AppSecurityUtils.getAppUserId());
+                sysUser.setRegion(fullUrl);
+                // RuoYi原生更新用户方法 updateUser
+                int rows = sysUserService.updateUser(sysUser);
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -196,4 +226,24 @@ public class MsUserUserController extends BaseController {
         // 返回全部图片访问地址数组
         return AjaxResult.success("上传成功", urlList);
     }
+
+    @Operation(summary = "获取原签名",description = "用于用户修改签名")
+    @PostMapping("/getSignature")
+    public R getSignature(){
+        SysUser sysUser = sysUserService.selectUserById(AppSecurityUtils.getAppUserId());
+        System.out.println(sysUser.getSignature());
+        return R.ok(sysUser.getSignature());
+    }
+
+    @Operation(summary = "上传签名",description = "用于用户上传签名")
+    @PostMapping("/setSignature")
+    public R setSignature(String signature){
+        // 获取登录app用户id，查询用户
+        SysUser sysUser = sysUserService.selectUserById(AppSecurityUtils.getAppUserId());
+        sysUser.setSignature(signature);
+        // RuoYi原生更新用户方法 updateUser
+        int rows = sysUserService.updateUser(sysUser);
+        return rows > 0 ? R.ok() : R.fail();
+    }
+
 }

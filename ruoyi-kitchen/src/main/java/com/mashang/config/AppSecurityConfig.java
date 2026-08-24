@@ -28,6 +28,8 @@ public class AppSecurityConfig {
                         "/kitchen/recipes/**","/kitchen/recommendations/**","/kitchen/blacklist/**",
                         "/kitchen/categories","/kitchen/search",
                         "/aiChat/**","/aiImage/**","/aiRag/**")
+                        "/kitchen/categories","/kitchen/search","/aiChat/**","/aiImage/**",
+                        "/aiImage/log/**","/aiModel/**","/aiRag/**")
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth

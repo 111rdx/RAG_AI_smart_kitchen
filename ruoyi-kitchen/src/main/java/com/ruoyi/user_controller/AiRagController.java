@@ -37,7 +37,7 @@ public class AiRagController {
     @PostMapping("/upload")
     public AjaxResult uploadDocument(@RequestParam("file") MultipartFile file) {
         try {
-            Long userId = getCurrentUserId();
+            Long userId = AppSecurityUtils.getAppUserId();
             Boolean success = ragService.uploadDocument(file, userId);
             return success ? AjaxResult.success("上传成功") : AjaxResult.error("上传失败");
         } catch (Exception e) {
@@ -53,6 +53,7 @@ public class AiRagController {
     @PostMapping("/upload/text")
     public AjaxResult uploadText(@RequestParam String title, @RequestParam String content) {
         try {
+            Long userId = AppSecurityUtils.getAppUserId();
             Long userId = getCurrentUserId();
             Boolean success = ragService.uploadText(title, content, userId);
             return success ? AjaxResult.success("上传成功") : AjaxResult.error("上传失败");
@@ -71,6 +72,7 @@ public class AiRagController {
     public AjaxResult ask(@RequestParam String question) {
         try {
             Long userId = getCurrentUserId();
+            Long userId = AppSecurityUtils.getAppUserId();
             String answer = ragService.askQuestion(question, userId);
             return AjaxResult.success(answer);
         } catch (Exception e) {
@@ -88,6 +90,7 @@ public class AiRagController {
     public Flux<String> askStream(@RequestParam String question) {
         try {
             Long userId = getCurrentUserId();
+            Long userId = AppSecurityUtils.getAppUserId();
             RagResponseVO response = ragService.askQuestionStream(question, userId);
             return response.getStream();
         } catch (Exception e) {

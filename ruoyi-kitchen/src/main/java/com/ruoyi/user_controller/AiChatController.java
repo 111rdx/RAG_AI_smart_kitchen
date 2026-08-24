@@ -26,8 +26,10 @@ public class AiChatController {
     @Anonymous
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<String> chatStream(@RequestParam(value = "message", defaultValue = "你好") String message) {
-        Long userId = AppSecurityUtils.getAppUserId();
-        if (userId == null) {
+        Long userId = null;
+        try {
+            userId = AppSecurityUtils.getAppUserId();
+        } catch (Exception e) {
             userId = -1L;
         }
         return aiChatService.chatStream(message, userId);

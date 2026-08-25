@@ -86,9 +86,9 @@ public class AiChatServiceImpl extends ServiceImpl<AiChatMapper, AiChatLog> impl
     }
 
     @Override
-    public Map<String, Object> getLogList(Integer pageNum, Integer pageSize, String keyword, Integer markStatus) {
+    public Map<String, Object> getLogList(Integer pageNum, Integer pageSize, String keyword, Integer markStatus, Long userId) {
         Page<Map<String, Object>> page = new Page<>(pageNum, pageSize);
-        IPage<Map<String, Object>> result = aiChatLogMapper.selectLogPage(page, keyword, markStatus);
+        IPage<Map<String, Object>> result = aiChatLogMapper.selectLogPage(page, keyword, markStatus, userId);
 
         Map<String, Object> map = new HashMap<>();
         map.put("rows", result.getRecords());
@@ -97,8 +97,8 @@ public class AiChatServiceImpl extends ServiceImpl<AiChatMapper, AiChatLog> impl
     }
 
     @Override
-    public Map<String, Object> getLogDetailWithUserName(Long logId) {
-        return aiChatLogMapper.selectLogById(logId);
+    public Map<String, Object> getLogDetailWithUserName(Long logId, Long userId) {
+        return aiChatLogMapper.selectLogById(logId, userId);
     }
 
     @Override
@@ -107,15 +107,16 @@ public class AiChatServiceImpl extends ServiceImpl<AiChatMapper, AiChatLog> impl
     }
 
     @Override
-    public boolean markLog(Long logId, Integer markStatus) {
+    public boolean markLog(Long logId, Integer markStatus, Long userId) {
         LambdaUpdateWrapper<AiChatLog> wrapper = new LambdaUpdateWrapper<>();
         wrapper.eq(AiChatLog::getLogId, logId)
+                .eq(AiChatLog::getUserId, userId)
                 .set(AiChatLog::getMarkStatus, markStatus);
         return this.update(wrapper);
     }
 
     @Override
-    public Map<String, Object> getStatistics() {
+    public Map<String, Object> getStatistics(Long userId) {
         Calendar cal = Calendar.getInstance();
         cal.set(Calendar.HOUR_OF_DAY, 0);
         cal.set(Calendar.MINUTE, 0);
@@ -123,15 +124,19 @@ public class AiChatServiceImpl extends ServiceImpl<AiChatMapper, AiChatLog> impl
         Date startOfDay = cal.getTime();
 
         long total = this.count(new LambdaQueryWrapper<AiChatLog>()
-                .ge(AiChatLog::getCreateTime, startOfDay));
+                .ge(AiChatLog::getCreateTime, startOfDay)
+                .eq(userId != null, AiChatLog::getUserId, userId));
         long normal = this.count(new LambdaQueryWrapper<AiChatLog>()
                 .ge(AiChatLog::getCreateTime, startOfDay)
+                .eq(userId != null, AiChatLog::getUserId, userId)
                 .eq(AiChatLog::getMarkStatus, 0));
         long warning = this.count(new LambdaQueryWrapper<AiChatLog>()
                 .ge(AiChatLog::getCreateTime, startOfDay)
+                .eq(userId != null, AiChatLog::getUserId, userId)
                 .eq(AiChatLog::getMarkStatus, 1));
         long violation = this.count(new LambdaQueryWrapper<AiChatLog>()
                 .ge(AiChatLog::getCreateTime, startOfDay)
+                .eq(userId != null, AiChatLog::getUserId, userId)
                 .eq(AiChatLog::getMarkStatus, 2));
 
         Map<String, Object> map = new HashMap<>();

@@ -9,13 +9,13 @@ public interface IAiChatService {
 
     Flux<String> chatStream(String message, Long currentUserId);
 
-    Map<String, Object> getLogList(Integer pageNum, Integer pageSize, String keyword, Integer markStatus);
+    Map<String, Object> getLogList(Integer pageNum, Integer pageSize, String keyword, Integer markStatus, Long userId);
 
     AiChatLog getLogDetail(Long logId);
 
-    boolean markLog(Long logId, Integer markStatus);
+    boolean markLog(Long logId, Integer markStatus, Long userId);
 
-    Map<String, Object> getStatistics();
+    Map<String, Object> getStatistics(Long userId);
 
-    Map<String, Object> getLogDetailWithUserName(Long logId);
+    Map<String, Object> getLogDetailWithUserName(Long logId, Long userId);
 }

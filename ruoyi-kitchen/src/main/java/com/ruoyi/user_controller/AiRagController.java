@@ -3,7 +3,6 @@ package com.ruoyi.user_controller;
 import com.mashang.service.utils.AppSecurityUtils;
 import com.ruoyi.common.annotation.Anonymous;
 import com.ruoyi.common.core.domain.AjaxResult;
-import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.domain.entity.RagDocument;
 import com.ruoyi.domain.vo.RagResponseVO;
 import com.ruoyi.service.IRagService;
@@ -26,6 +25,11 @@ import java.util.List;
 public class AiRagController {
     private final IRagService ragService;
 
+    private Long getCurrentUserId() {
+        Long userId = AppSecurityUtils.getAppUserId();
+        return userId != null ? userId : -1L;
+    }
+
     /**
      * 上传文档
      */
@@ -33,7 +37,7 @@ public class AiRagController {
     @PostMapping("/upload")
     public AjaxResult uploadDocument(@RequestParam("file") MultipartFile file) {
         try {
-            Long userId = AppSecurityUtils.getAppUserId();
+            Long userId = getCurrentUserId();
             Boolean success = ragService.uploadDocument(file, userId);
             return success ? AjaxResult.success("上传成功") : AjaxResult.error("上传失败");
         } catch (Exception e) {
@@ -49,7 +53,7 @@ public class AiRagController {
     @PostMapping("/upload/text")
     public AjaxResult uploadText(@RequestParam String title, @RequestParam String content) {
         try {
-            Long userId = AppSecurityUtils.getAppUserId();
+            Long userId = getCurrentUserId();
             Boolean success = ragService.uploadText(title, content, userId);
             return success ? AjaxResult.success("上传成功") : AjaxResult.error("上传失败");
         } catch (Exception e) {
@@ -66,7 +70,7 @@ public class AiRagController {
     @Anonymous
     public AjaxResult ask(@RequestParam String question) {
         try {
-            Long userId = AppSecurityUtils.getAppUserId();
+            Long userId = getCurrentUserId();
             String answer = ragService.askQuestion(question, userId);
             return AjaxResult.success(answer);
         } catch (Exception e) {
@@ -83,7 +87,7 @@ public class AiRagController {
     @Anonymous
     public Flux<String> askStream(@RequestParam String question) {
         try {
-            Long userId = AppSecurityUtils.getAppUserId();
+            Long userId = getCurrentUserId();
             RagResponseVO response = ragService.askQuestionStream(question, userId);
             return response.getStream();
         } catch (Exception e) {

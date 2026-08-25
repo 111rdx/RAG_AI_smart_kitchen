@@ -1,4 +1,4 @@
-package com.ruoyi.user_controller;
+package com.ruoyi.manage_controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -15,7 +15,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/aiImage/log")
+@RequestMapping("/system/aiImage/log")
 @Tag(name = "AI识图日志管理")
 public class AiImageLogController {
 

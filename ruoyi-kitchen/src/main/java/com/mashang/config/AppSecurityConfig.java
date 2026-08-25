@@ -21,22 +21,43 @@ public class AppSecurityConfig {
     @Order(1)
     public SecurityFilterChain appSecurityFilterChain(HttpSecurity http) throws Exception {
         http
-                .securityMatcher("/msUserUser/**","/msSignUser/**","/msFeedbackUser/**",
-                        "/kitchen/banners/**","/kitchen/users/**","/kitchen/reports/**",
-                        "/kitchen/conversations/**","/kitchen/feeds/**","/kitchen/groups/**",
-                        "/kitchen/notifications/**","/kitchen/notification-preferences/**",
-                        "/kitchen/recipes/**","/kitchen/recommendations/**","/kitchen/blacklist/**",
-                        "/kitchen/categories","/kitchen/search","/aiChat/**","/aiImage/**",
-                        "/aiImage/log/**","/aiModel/**","/aiRag/**")
+                // 普通用户端接口路径（走App JWT认证）
+                .securityMatcher(
+                        "/msUserUser/**",
+                        "/msSignUser/**",
+                        "/msFeedbackUser/**",
+                        "/kitchen/banners/**",
+                        "/kitchen/users/**",
+                        "/kitchen/reports/**",
+                        "/kitchen/conversations/**",
+                        "/kitchen/feeds/**",
+                        "/kitchen/groups/**",
+                        "/kitchen/notifications/**",
+                        "/kitchen/notification-preferences/**",
+                        "/kitchen/recipes/**",
+                        "/kitchen/recommendations/**",
+                        "/kitchen/blacklist/**",
+                        "/kitchen/categories",
+                        "/kitchen/search",
+                        "/aiChat/**",
+                        "/aiImage/**",
+                        "/aiRag/**"
+                )
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // 允许匿名访问的接口
                         .requestMatchers(
                                 "/msUserUser/loginByPwd",
                                 "/msUserUser/loginByCode",
                                 "/msUserUser/register",
-                                "/msUserUser/getSmsCode"
+                                "/msUserUser/getSmsCode",
+                                "/aiChat/stream",
+                                "/aiImage/recognize-stream",
+                                "/aiRag/ask",
+                                "/aiRag/ask-stream"
                         ).permitAll()
+                        // 其他需要登录
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(appJwtFilter, UsernamePasswordAuthenticationFilter.class);

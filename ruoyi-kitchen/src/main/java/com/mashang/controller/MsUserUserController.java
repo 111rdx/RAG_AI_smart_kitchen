@@ -203,28 +203,30 @@ public class MsUserUserController extends BaseController {
 
     @Operation(summary = "导入头像",description = "用于用户上传头像")
     @PostMapping("/batchImage")
-    public AjaxResult batchUploadImage(MultipartFile[] files) {
-        if (files == null || files.length == 0) {
-            return AjaxResult.error("请选择上传图片");
+    public AjaxResult batchUploadImage(@RequestParam @Validated String avatarUrl) {
+        if (avatarUrl == null || avatarUrl.trim().isEmpty()) {
+            return AjaxResult.error("头像链接不能为空");
         }
-        List<String> urlList = new ArrayList<>();
+        avatarUrl = avatarUrl.trim();
+        if (!avatarUrl.startsWith("http://") && !avatarUrl.startsWith("https://")) {
+            return AjaxResult.error("头像必须是http/https线上图片地址");
+        }
         try {
-            for (MultipartFile file : files) {
-                // 上传子目录 image，图片存 profile/image/xxx.jpg
-                String filePath = FileUploadUtils.upload("image", file);
-                String fullUrl = "/profile" + filePath;
-                urlList.add(fullUrl);
-                SysUser sysUser = sysUserService.selectUserById(AppSecurityUtils.getAppUserId());
-                sysUser.setRegion(fullUrl);
-                // RuoYi原生更新用户方法 updateUser
-                int rows = sysUserService.updateUser(sysUser);
+            Long userId = AppSecurityUtils.getAppUserId();
+            SysUser sysUser = sysUserService.selectUserById(userId);
+            if (sysUser == null) {
+                return AjaxResult.error("登录用户不存在");
+            }
+            sysUser.setRegion(avatarUrl);
+            int rows = sysUserService.updateUser(sysUser);
+            if (rows <= 0) {
+                return AjaxResult.error("头像更新失败");
             }
         } catch (Exception e) {
             e.printStackTrace();
-            return AjaxResult.error("部分图片上传失败：" + e.getMessage());
+            return AjaxResult.error("设置头像失败：" + e.getMessage());
         }
-        // 返回全部图片访问地址数组
-        return AjaxResult.success("上传成功", urlList);
+        return AjaxResult.success("头像设置成功", avatarUrl);
     }
 
     @Operation(summary = "获取原签名",description = "用于用户修改签名")

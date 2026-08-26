@@ -38,7 +38,7 @@ public class AppSecurityConfig {
                         "/kitchen/recommendations/**",
                         "/kitchen/blacklist/**",
                         "/kitchen/categories",
-                        "/kitchen/search",
+                        "/kitchen/search/**",
                         "/aiChat/**",
                         "/aiImage/**",
                         "/aiRag/**"

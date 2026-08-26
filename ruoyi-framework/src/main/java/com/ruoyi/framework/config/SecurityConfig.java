@@ -104,13 +104,25 @@ public class SecurityConfig {
                             .requestMatchers(HttpMethod.GET, "/", "/*.html", "/**.html", "/**.css", "/**.js", "/profile/**").permitAll()
                             .requestMatchers("/swagger-ui.html", "/v3/api-docs/**", "/swagger-ui/**", "/druid/**").permitAll()
                             .requestMatchers("/webjars/**", "/doc.html").permitAll()
-                            .requestMatchers("/msUserUser/**","/msSignUser/**","/msFeedbackUser/**",
-                                    "/kitchen/banners/**","/kitchen/users/**","/kitchen/reports/**",
-                                    "/kitchen/conversations/**","/kitchen/feeds/**","/kitchen/groups/**",
-                                    "/kitchen/notifications/**","/kitchen/notification-preferences/**",
-                                    "/kitchen/recipes/**","/kitchen/recommendations/**","/kitchen/blacklist/**",
-                                    "/kitchen/categories","/kitchen/search","/aiChat/**","/aiImage/**",
-                                    "/aiImage/log/**","/aiModel/**","/aiRag/**").permitAll()
+                            .requestMatchers("/msUserUser/**",
+                                    "/msSignUser/**",
+                                    "/msFeedbackUser/**",
+                                    "/kitchen/banners/**",
+                                    "/kitchen/users/**",
+                                    "/kitchen/reports/**",
+                                    "/kitchen/conversations/**",
+                                    "/kitchen/feeds/**",
+                                    "/kitchen/groups/**",
+                                    "/kitchen/notifications/**",
+                                    "/kitchen/notification-preferences/**",
+                                    "/kitchen/recipes/**",
+                                    "/kitchen/recommendations/**",
+                                    "/kitchen/blacklist/**",
+                                    "/kitchen/categories",
+                                    "/kitchen/search/**",
+                                    "/aiChat/**",
+                                    "/aiImage/**",
+                                    "/aiRag/**").permitAll()
                             // 除上面外的所有请求全部需要鉴权认证
                             .anyRequest().authenticated();
                 })

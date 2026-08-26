@@ -1,15 +1,16 @@
 package com.mashang.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mashang.domain.dto.MsUserLoginByCodeDto;
 import com.mashang.domain.dto.MsUserLoginByPwdDto;
 import com.mashang.domain.dto.MsUserRegisterDto;
 import com.mashang.domain.dto.MsUserSendCodeDto;
 import com.mashang.domain.entity.*;
-import com.mashang.domain.vo.AppLoginRespVo;
-import com.mashang.domain.vo.MsUserInfoVo;
-import com.mashang.domain.vo.MsUserUserVo;
+import com.mashang.domain.vo.*;
 import com.mashang.mapper.MsUserMapper;
+import com.mashang.mapping.MsFeedMapping;
+import com.mashang.mapping.MsRecipeMapping;
 import com.mashang.mapping.MsUserMapping;
 import com.mashang.service.*;
 import com.mashang.service.utils.AppSecurityUtils;
@@ -89,6 +90,38 @@ public class MsUserUserController extends BaseController {
         vo.setLikeCount(msContentInteractionService.count(lqw3));
         vo.setWorkCount(count);
         return R.ok(vo);
+    }
+
+    @Operation(summary = "查看其它用户首页", description = "首页展示用户参数")
+    @GetMapping("/otherUserList")
+    public AjaxResult otherUserDetails(@RequestParam @Validated Long userId) {
+        SysUser user = sysUserService.selectUserById(userId);
+        MsUserUserVo vo = MsUserMapping.INSTANCE.toUserVo(user);
+        LambdaQueryWrapper<MsUserFollow> lqw1 = new LambdaQueryWrapper<>();
+        LambdaQueryWrapper<MsUserFollow> lqw2 = new LambdaQueryWrapper<>();
+        LambdaQueryWrapper<MsContentInteraction> lqw3 = new LambdaQueryWrapper<>();
+        LambdaQueryWrapper<MsFeed> lqw4 = new LambdaQueryWrapper<>();
+        LambdaQueryWrapper<MsRecipe> lqw5 = new LambdaQueryWrapper<>();
+        lqw1.eq(MsUserFollow::getFollowerId, userId);
+        lqw2.eq(MsUserFollow::getFollowedId, userId);
+        lqw3.eq(MsContentInteraction::getUserId, userId);
+        lqw3.eq(MsContentInteraction::getActionType,"0");
+        lqw4.eq(MsFeed::getAuthorId, userId);
+        lqw4.orderByDesc(MsFeed::getCreateTime);
+        lqw5.eq(MsRecipe::getAuthorId, userId);
+        lqw5.orderByDesc(MsRecipe::getCreateTime);
+        long count = msFeedService.count(lqw4) + msRecipeService.count(lqw5);
+        vo.setCollectCount(msUserFollowService.count(lqw1));
+        vo.setFansCount(msUserFollowService.count(lqw2));
+        vo.setLikeCount(msContentInteractionService.count(lqw3));
+        vo.setWorkCount(count);
+        Page<MsFeed> pageFeed = msFeedService.page(new Page<>(1,100000),lqw4);
+        Page<MsFeedUserVo> feed = MsFeedMapping.INSTANCE.toUserPage(pageFeed);
+        Page<MsRecipe> pageRecipe = msRecipeService.page(new Page<>(1,100000),lqw5);
+        Page<MsRecipeUserVo> recipe = MsRecipeMapping.INSTANCE.toUserPage(pageRecipe);
+        return AjaxResult.success(vo)
+                .put("动态",feed)
+                .put("菜谱",recipe);
     }
     @Resource
     private MsUserAuthService msUserAuthService;

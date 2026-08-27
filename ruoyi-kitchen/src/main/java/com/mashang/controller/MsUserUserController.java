@@ -7,6 +7,7 @@ import com.mashang.domain.dto.MsUserLoginByPwdDto;
 import com.mashang.domain.dto.MsUserRegisterDto;
 import com.mashang.domain.dto.MsUserSendCodeDto;
 import com.mashang.domain.entity.*;
+import com.mashang.domain.query.MsUserQuery;
 import com.mashang.domain.vo.*;
 import com.mashang.mapper.MsUserMapper;
 import com.mashang.mapping.MsFeedMapping;
@@ -18,7 +19,8 @@ import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.core.domain.R;
 import com.ruoyi.common.core.domain.entity.SysUser;
-import com.ruoyi.common.utils.file.FileUploadUtils;
+import com.ruoyi.common.core.page.TableDataInfo;
+import com.ruoyi.system.mapper.SysUserMapper;
 import com.ruoyi.system.service.ISysUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -33,12 +35,16 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 
 @RestController
 @RequestMapping("/msUserUser")
 @Tag(name = "用户端登录注册模块")
 public class MsUserUserController extends BaseController {
+
+    @Autowired
+    private SysUserMapper sysUserMapper;
 
     @Autowired
     private ISysUserService sysUserService;
@@ -95,6 +101,9 @@ public class MsUserUserController extends BaseController {
     @Operation(summary = "查看其它用户首页", description = "首页展示用户参数")
     @GetMapping("/otherUserList")
     public AjaxResult otherUserDetails(@RequestParam @Validated Long userId) {
+        if(AppSecurityUtils.getAppUserId().equals(userId)) {
+            return AjaxResult.error("这个是本用户非其他用户");
+        }
         SysUser user = sysUserService.selectUserById(userId);
         MsUserUserVo vo = MsUserMapping.INSTANCE.toUserVo(user);
         LambdaQueryWrapper<MsUserFollow> lqw1 = new LambdaQueryWrapper<>();
@@ -102,6 +111,7 @@ public class MsUserUserController extends BaseController {
         LambdaQueryWrapper<MsContentInteraction> lqw3 = new LambdaQueryWrapper<>();
         LambdaQueryWrapper<MsFeed> lqw4 = new LambdaQueryWrapper<>();
         LambdaQueryWrapper<MsRecipe> lqw5 = new LambdaQueryWrapper<>();
+        LambdaQueryWrapper<MsUserFollow> lqw6 = new LambdaQueryWrapper<>();
         lqw1.eq(MsUserFollow::getFollowerId, userId);
         lqw2.eq(MsUserFollow::getFollowedId, userId);
         lqw3.eq(MsContentInteraction::getUserId, userId);
@@ -110,6 +120,14 @@ public class MsUserUserController extends BaseController {
         lqw4.orderByDesc(MsFeed::getCreateTime);
         lqw5.eq(MsRecipe::getAuthorId, userId);
         lqw5.orderByDesc(MsRecipe::getCreateTime);
+        lqw6.eq(MsUserFollow::getFollowerId,AppSecurityUtils.getAppUserId());
+        lqw6.eq(MsUserFollow::getFollowedId,userId);
+        String follow = null;
+        if(msUserFollowService.getOne(lqw6) != null){
+             follow = "已关注该用户";
+        }else {
+             follow = "未关注该用户";
+        }
         long count = msFeedService.count(lqw4) + msRecipeService.count(lqw5);
         vo.setCollectCount(msUserFollowService.count(lqw1));
         vo.setFansCount(msUserFollowService.count(lqw2));
@@ -121,7 +139,8 @@ public class MsUserUserController extends BaseController {
         Page<MsRecipeUserVo> recipe = MsRecipeMapping.INSTANCE.toUserPage(pageRecipe);
         return AjaxResult.success(vo)
                 .put("动态",feed)
-                .put("菜谱",recipe);
+                .put("菜谱",recipe)
+                .put("关注情况",follow);
     }
     @Resource
     private MsUserAuthService msUserAuthService;
@@ -281,4 +300,40 @@ public class MsUserUserController extends BaseController {
         return rows > 0 ? R.ok() : R.fail();
     }
 
+    @Operation(summary = "查询所有用户(暂时)", description = "发起私信拉群成员用")
+    @GetMapping("/all")
+    public TableDataInfo<MsUserUserVo> all() {
+        // 封装查询条件，使用SysUser实体，对应mapper.xml的查询
+        SysUser query = new SysUser();
+        // 调用系统原有mapper方法 selectUserList
+        List<SysUser> sysUserList = sysUserMapper.selectUserList(query);
+        // mapstruct转换
+        List<MsUserVo> result = MsUserMapping.INSTANCE.toVoList(sysUserList);
+
+        Long currentAppUserId = AppSecurityUtils.getAppUserId();
+        // ✅ 使用迭代器安全删除元素，避免ConcurrentModificationException
+        Iterator<MsUserVo> iterator = result.iterator();
+        while (iterator.hasNext()) {
+            MsUserVo msUserVo = iterator.next();
+            // 移除当前登录用户自己
+            if (msUserVo.getUserId().equals(AppSecurityUtils.getAppUserId())) {
+                iterator.remove();
+                continue;
+            }
+            // ✅ 每一次循环新建Wrapper对象，条件不会累积！
+            LambdaQueryWrapper<MsContentInteraction> lqw3 = new LambdaQueryWrapper<>();
+            LambdaQueryWrapper<MsFeed> lqw4 = new LambdaQueryWrapper<>();
+            LambdaQueryWrapper<MsRecipe> lqw5 = new LambdaQueryWrapper<>();
+
+            lqw3.eq(MsContentInteraction::getUserId, msUserVo.getUserId());
+            lqw3.eq(MsContentInteraction::getActionType, "1");
+            lqw4.eq(MsFeed::getAuthorId, msUserVo.getUserId());
+            lqw5.eq(MsRecipe::getAuthorId, msUserVo.getUserId());
+
+            long count = msFeedService.count(lqw4) + msRecipeService.count(lqw5);
+            msUserVo.setWorkCount(count);
+            msUserVo.setCollectCount(msContentInteractionService.count(lqw3));
+        }
+        return getDataTable(result);
+    }
 }

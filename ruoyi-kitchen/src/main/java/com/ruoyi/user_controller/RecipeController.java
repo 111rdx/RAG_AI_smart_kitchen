@@ -45,7 +45,7 @@ public class RecipeController extends BaseController
         if (StringUtils.isNotBlank(query.getKeyword()))
         {
             PageDomain page = TableSupport.getPageDomain();
-            RecipeSearchPage result = recipeService.searchPublic(getUserId(), query, page.getPageNum(), page.getPageSize());
+            RecipeSearchPage result = recipeService.searchPublic(AppSecurityUtils.getAppUserId(), query, page.getPageNum(), page.getPageSize());
             return getDataTable(result.getRows(), result.getTotal());
         }
         startPage();

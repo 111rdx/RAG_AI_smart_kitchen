@@ -50,12 +50,7 @@ public class MsUserController extends BaseController {
 
     @Operation(summary = "用户首页", description = "首页展示用户参数")
     @GetMapping("/list")
-    public TableDataInfo<MsUserVo> list(PageQuery pageQuery ,MsUserQuery msUserQuery) {
-        LambdaQueryWrapper<MsContentInteraction> lqw3 = new LambdaQueryWrapper<>();
-        LambdaQueryWrapper<MsFeed> lqw4 = new LambdaQueryWrapper<>();
-        LambdaQueryWrapper<MsRecipe> lqw5 = new LambdaQueryWrapper<>();
-        // RuoYi PageHelper分页，必须写查询前面
-        startPage();
+    public TableDataInfo<MsUserVo> list(MsUserQuery msUserQuery) {
         // 封装查询条件，使用SysUser实体，对应mapper.xml的查询
         SysUser query = new SysUser();
         query.setNickName(msUserQuery.getNickName());
@@ -64,11 +59,18 @@ public class MsUserController extends BaseController {
         List<SysUser> sysUserList = sysUserMapper.selectUserList(query);
         // mapstruct转换
         List<MsUserVo> result = MsUserMapping.INSTANCE.toVoList(sysUserList);
+
         for (MsUserVo msUserVo : result) {
+            // ✅ 每轮循环全新创建Wrapper对象，条件不会叠加污染
+            LambdaQueryWrapper<MsContentInteraction> lqw3 = new LambdaQueryWrapper<>();
+            LambdaQueryWrapper<MsFeed> lqw4 = new LambdaQueryWrapper<>();
+            LambdaQueryWrapper<MsRecipe> lqw5 = new LambdaQueryWrapper<>();
+
             lqw3.eq(MsContentInteraction::getUserId, msUserVo.getUserId());
             lqw3.eq(MsContentInteraction::getActionType,"1");
             lqw4.eq(MsFeed::getAuthorId, msUserVo.getUserId());
             lqw5.eq(MsRecipe::getAuthorId, msUserVo.getUserId());
+
             long count = msFeedService.count(lqw4) + msRecipeService.count(lqw5);
             msUserVo.setWorkCount(count);
             msUserVo.setCollectCount(msContentInteractionService.count(lqw3));

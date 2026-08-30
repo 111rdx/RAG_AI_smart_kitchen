@@ -11,6 +11,9 @@ import java.util.Date;
 @Schema(title = "反馈首页参数")
 public class MsFeedbackVo {
 
+    @Schema(description = "反馈ID")
+    private Long feedbackId;
+
     @Schema(description = "反馈用户")
     private String userName;
 

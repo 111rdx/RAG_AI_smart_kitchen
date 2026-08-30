@@ -2,6 +2,7 @@ package com.mashang.mapping;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mashang.domain.entity.MsUser;
+import com.mashang.domain.vo.MsUserDetail;
 import com.mashang.domain.vo.MsUserUserVo;
 import com.mashang.domain.vo.MsUserVo;
 import com.ruoyi.common.core.domain.entity.SysUser;
@@ -18,6 +19,8 @@ public interface MsUserMapping {
     MsUserUserVo toUserVo(SysUser sysUser);
 
     MsUserVo toVo(SysUser sysUser);
+
+    MsUserDetail toDetail(SysUser sysUser);
 
     List<MsUserVo> toVoList(List<SysUser> sysUserList);
 

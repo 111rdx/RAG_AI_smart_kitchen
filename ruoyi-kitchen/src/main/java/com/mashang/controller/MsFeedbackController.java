@@ -64,7 +64,7 @@ public class MsFeedbackController extends BaseController {
 
     @Operation(summary = "反馈详情", description = "根据ID查询单条反馈完整信息")
     @GetMapping("/{feedbackId}/details")
-    public R<MsFeedbackDetail> details(@RequestParam @Validated @PathVariable Long feedbackId) {
+    public R<MsFeedbackDetail> details(@Validated @PathVariable Long feedbackId) {
         MsFeedback feedback = msFeedbackService.getById(feedbackId);
         MsFeedbackDetail detail = MsFeedbackMapping.INSTANCE.toDetail(feedback);
         return R.ok(detail);
@@ -72,7 +72,7 @@ public class MsFeedbackController extends BaseController {
 
     @Operation(summary = "回复反馈(获取反馈内容)",description = "获取反馈内容")
     @GetMapping("/{feedbackId}/content")
-    public R content(@RequestParam @Validated @PathVariable Long feedbackId) {
+    public R content(@Validated @PathVariable Long feedbackId) {
         MsFeedback byId = msFeedbackService.getById(feedbackId);
         //变为处理中，看了内容就处理中
         byId.setStatus("1");
@@ -81,7 +81,7 @@ public class MsFeedbackController extends BaseController {
     }
     @Operation(summary = "回复反馈(填充回复内容)",description = "填充回复内容")
     @PostMapping("/{feedbackId}/reply")
-    public R reply(@RequestParam @Validated @PathVariable Long feedbackId,
+    public R reply(@Validated @PathVariable Long feedbackId,
                    @RequestParam @Validated String replyContent) {
         MsFeedback reply = msFeedbackService.getById(feedbackId);
         reply.setReplyContent(replyContent);

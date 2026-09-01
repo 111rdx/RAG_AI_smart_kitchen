@@ -2,12 +2,14 @@ package com.mashang.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mashang.domain.dto.MsUserLoginByCodeDto;
 import com.mashang.domain.dto.MsUserLoginByPwdDto;
 import com.mashang.domain.dto.MsUserRegisterDto;
 import com.mashang.domain.dto.MsUserSendCodeDto;
 import com.mashang.domain.entity.*;
-import com.mashang.domain.query.MsUserQuery;
 import com.mashang.domain.vo.*;
 import com.mashang.mapper.MsUserMapper;
 import com.mashang.mapping.MsFeedMapping;
@@ -32,11 +34,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.List;
+import java.util.*;
 
 @RestController
 @RequestMapping("/msUserUser")
@@ -335,5 +334,33 @@ public class MsUserUserController extends BaseController {
             msUserVo.setCollectCount(msContentInteractionService.count(lqw3));
         }
         return getDataTable(result);
+    }
+
+    @Operation(summary = "查询动态菜谱标签")
+    @GetMapping("/tags")
+    public AjaxResult tags() throws JsonProcessingException {
+        Set<String> tagsFeedText;
+        Set<String> tagsFeed = new HashSet<>();
+        Set<String> tagsRecipeText;
+        Set<String> tagsRecipe = new HashSet<>();
+        ObjectMapper objectMapper = new ObjectMapper();
+        List<MsFeed> listFeed = msFeedService.list();
+        List<MsRecipe> listRecipe = msRecipeService.list();
+        for (MsFeed feed : listFeed) {
+            if(feed.getTopicsJson()==null){
+                continue;
+            }
+            tagsFeedText = objectMapper.readValue(feed.getTopicsJson(), new TypeReference<Set<String>>(){});
+            tagsFeed.addAll(tagsFeedText);
+        }
+        for (MsRecipe msRecipe : listRecipe) {
+            if(msRecipe.getTagsJson()==null){
+                continue;
+            }
+            tagsRecipeText = objectMapper.readValue(msRecipe.getTagsJson(), new TypeReference<Set<String>>(){});
+            tagsRecipe.addAll(tagsRecipeText);
+        }
+        return AjaxResult.success("动态标签",tagsFeed)
+                .put("菜谱标签",tagsRecipe);
     }
 }

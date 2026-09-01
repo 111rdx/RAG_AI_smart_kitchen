@@ -63,12 +63,16 @@ public class MsUserController extends BaseController {
     @Operation(summary = "用户首页", description = "首页展示用户参数")
     @GetMapping("/list")
     public TableDataInfo<MsUserVo> list(MsUserQuery msUserQuery) {
+        // RuoYi PageHelper 分页拦截：自动从请求参数 pageNum/pageSize 读取分页信息
+        startPage();
         // 封装查询条件，使用SysUser实体，对应mapper.xml的查询
         SysUser query = new SysUser();
         query.setNickName(msUserQuery.getNickName());
         query.setPhonenumber(msUserQuery.getPhonenumber());
-        // 调用系统原有mapper方法 selectUserList
+        // 调用系统原有mapper方法 selectUserList（已被 PageHelper 拦截自动分页）
         List<SysUser> sysUserList = sysUserMapper.selectUserList(query);
+        // 在 mapstruct 转换前先从 PageHelper 的 Page 中取 total（转换后 ArrayList 会丢失该信息）
+        long total = new com.github.pagehelper.PageInfo<>(sysUserList).getTotal();
         // mapstruct转换
         List<MsUserVo> result = MsUserMapping.INSTANCE.toVoList(sysUserList);
 
@@ -93,7 +97,7 @@ public class MsUserController extends BaseController {
                     + recipeCountMap.getOrDefault(msUserVo.getUserId(), 0L));
             msUserVo.setCollectCount(collectCountMap.getOrDefault(msUserVo.getUserId(), 0L));
         }
-        return getDataTable(result);
+        return getDataTable(result, total);
     }
 
     @Operation(summary = "用户详情", description = "根据ID查询用户完整信息、统计数据与最近动态")

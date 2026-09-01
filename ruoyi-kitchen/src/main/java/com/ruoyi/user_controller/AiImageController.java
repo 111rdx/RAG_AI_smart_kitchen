@@ -8,7 +8,6 @@ import com.mashang.service.utils.AppSecurityUtils;
 import com.ruoyi.common.annotation.Anonymous;
 import com.ruoyi.common.config.RuoYiConfig;
 import com.ruoyi.common.core.domain.AjaxResult;
-import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.common.utils.file.FileUploadUtils;
 import com.ruoyi.common.utils.file.MimeTypeUtils;
 import com.ruoyi.domain.entity.AiModelConfig;
@@ -252,7 +251,7 @@ public class AiImageController {
     @Operation(summary = "查询识别记录")
     @GetMapping("/record/{id}")
     public AjaxResult getRecord(@PathVariable Long id) {
-        Long userId = SecurityUtils.getUserId();
+        Long userId = getCurrentUserId();
         FoodRecognition record = aiImageService.lambdaQuery()
                 .eq(FoodRecognition::getId, id)
                 .eq(FoodRecognition::getUserId, userId)
@@ -273,7 +272,7 @@ public class AiImageController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Integer status) {
 
-        Long userId = SecurityUtils.getUserId();
+        Long userId = getCurrentUserId();
         Page<FoodRecognition> page = new Page<>(pageNum, pageSize);
         LambdaQueryWrapper<FoodRecognition> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(FoodRecognition::getUserId, userId);
@@ -295,7 +294,7 @@ public class AiImageController {
     @Operation(summary = "识图统计")
     @GetMapping("/statistics")
     public AjaxResult getStatistics() {
-        Long userId = SecurityUtils.getUserId();
+        Long userId = getCurrentUserId();
 
         long total = aiImageService.count(new LambdaQueryWrapper<FoodRecognition>()
                 .eq(FoodRecognition::getUserId, userId));
@@ -321,7 +320,7 @@ public class AiImageController {
     @PutMapping("/record")
     @Transactional
     public AjaxResult updateRecord(@RequestBody FoodRecognition record) {
-        Long userId = SecurityUtils.getUserId();
+        Long userId = getCurrentUserId();
 
         boolean success = aiImageService.lambdaUpdate()
                 .eq(FoodRecognition::getId, record.getId())
@@ -342,7 +341,7 @@ public class AiImageController {
     @DeleteMapping("/record/{id}")
     @Transactional
     public AjaxResult deleteRecord(@PathVariable Long id) {
-        Long userId = SecurityUtils.getUserId();
+        Long userId = getCurrentUserId();
 
         boolean success = aiImageService.lambdaUpdate()
                 .eq(FoodRecognition::getId, id)

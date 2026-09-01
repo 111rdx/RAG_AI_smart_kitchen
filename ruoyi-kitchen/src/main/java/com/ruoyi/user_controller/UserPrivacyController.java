@@ -25,7 +25,7 @@ public class UserPrivacyController extends BaseController
     @GetMapping
     public AjaxResult list()
     {
-        return success(privacyService.listBlockedUsers(getUserId()));
+        return success(privacyService.listBlockedUsers(AppSecurityUtils.getAppUserId()));
     }
 
     @Operation(summary = "加入黑名单")

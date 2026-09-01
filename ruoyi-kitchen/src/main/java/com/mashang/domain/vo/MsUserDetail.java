@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.util.Date;
+import java.util.List;
 
 @Data
 public class MsUserDetail {
@@ -42,5 +43,10 @@ public class MsUserDetail {
     @Schema(description = "签名")
     private String signature;
 
+    @Schema(description = "封禁状态")
+    private String status;
+
+    @Schema(description = "最近动态")
+    private List<String> recentActivities;
 
 }

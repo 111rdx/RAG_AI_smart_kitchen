@@ -110,7 +110,7 @@ public class AiChatServiceImpl extends ServiceImpl<AiChatMapper, AiChatLog> impl
     public boolean markLog(Long logId, Integer markStatus, Long userId) {
         LambdaUpdateWrapper<AiChatLog> wrapper = new LambdaUpdateWrapper<>();
         wrapper.eq(AiChatLog::getLogId, logId)
-                .eq(AiChatLog::getUserId, userId)
+                .eq(userId != null, AiChatLog::getUserId, userId)
                 .set(AiChatLog::getMarkStatus, markStatus);
         return this.update(wrapper);
     }

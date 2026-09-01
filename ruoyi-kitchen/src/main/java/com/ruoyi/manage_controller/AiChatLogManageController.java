@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/aiChat/log")
+@RequestMapping("/system/aiChat/log")
 @Tag(name = "AI对话日志管理")
 public class AiChatLogManageController {
 

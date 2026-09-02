@@ -1,6 +1,7 @@
 package com.mashang.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -336,31 +337,61 @@ public class MsUserUserController extends BaseController {
         return getDataTable(result);
     }
 
+    @Resource
+    private ObjectMapper objectMapper;
     @Operation(summary = "查询动态菜谱标签")
     @GetMapping("/tags")
     public AjaxResult tags() throws JsonProcessingException {
-        Set<String> tagsFeedText;
-        Set<String> tagsFeed = new HashSet<>();
-        Set<String> tagsRecipeText;
-        Set<String> tagsRecipe = new HashSet<>();
-        ObjectMapper objectMapper = new ObjectMapper();
-        List<MsFeed> listFeed = msFeedService.list();
-        List<MsRecipe> listRecipe = msRecipeService.list();
-        for (MsFeed feed : listFeed) {
-            if(feed.getTopicsJson()==null){
-                continue;
+        Set<String> tagsFeed;
+        Set<String> tagsRecipe;
+        tagsFeed = collectFeedTags();
+        tagsRecipe = collectRecipeTags();
+        return AjaxResult.success("动态标签", tagsFeed)
+                .put("菜谱标签", tagsRecipe);
+    }
+
+    private Set<String> collectFeedTags() throws JsonProcessingException {
+        Set<String> tagSet = new HashSet<>();
+        long pageNum = 1;
+        long pageSize = 500;
+        Page<MsFeed> page;
+        do {
+            page = msFeedService.page(
+                    new Page<>(pageNum, pageSize),
+                    Wrappers.lambdaQuery(MsFeed.class)
+                            .isNotNull(MsFeed::getTopicsJson)
+                            // 只查询topicsJson这一列
+                            .select(MsFeed::getTopicsJson)
+            );
+            for (MsFeed feed : page.getRecords()) {
+                if(feed.getTopicsJson() == null) continue;
+                Set<String> itemTags = objectMapper.readValue(feed.getTopicsJson(), new TypeReference<Set<String>>() {});
+                tagSet.addAll(itemTags);
             }
-            tagsFeedText = objectMapper.readValue(feed.getTopicsJson(), new TypeReference<Set<String>>(){});
-            tagsFeed.addAll(tagsFeedText);
-        }
-        for (MsRecipe msRecipe : listRecipe) {
-            if(msRecipe.getTagsJson()==null){
-                continue;
+            pageNum++;
+        } while (page.hasNext());
+        return tagSet;
+    }
+
+    private Set<String> collectRecipeTags() throws JsonProcessingException {
+        Set<String> tagSet = new HashSet<>();
+        long pageNum = 1;
+        long pageSize = 500;
+        Page<MsRecipe> page;
+        do {
+            page = msRecipeService.page(
+                    new Page<>(pageNum, pageSize),
+                    Wrappers.lambdaQuery(MsRecipe.class)
+                            .isNotNull(MsRecipe::getTagsJson)
+                            .select(MsRecipe::getTagsJson)
+            );
+            for (MsRecipe recipe : page.getRecords()) {
+                if(recipe.getTagsJson() == null) continue;
+                Set<String> itemTags = objectMapper.readValue(recipe.getTagsJson(), new TypeReference<Set<String>>() {});
+                tagSet.addAll(itemTags);
             }
-            tagsRecipeText = objectMapper.readValue(msRecipe.getTagsJson(), new TypeReference<Set<String>>(){});
-            tagsRecipe.addAll(tagsRecipeText);
-        }
-        return AjaxResult.success("动态标签",tagsFeed)
-                .put("菜谱标签",tagsRecipe);
+            pageNum++;
+        } while (page.hasNext());
+        return tagSet;
     }
 }

@@ -54,6 +54,7 @@ public class MsSignUserController extends BaseController {
         MsSign create = MsSignMapping.INSTANCE.toCreate(msSignCreate);
         SysUser user = sysUserService.selectUserById(AppSecurityUtils.getAppUserId());
         //获取创建人
+        create.setUserId(AppSecurityUtils.getAppUserId());
         create.setCreateBy(user.getNickName());
         create.setUpdateBy(user.getNickName());
         //获取创建时间

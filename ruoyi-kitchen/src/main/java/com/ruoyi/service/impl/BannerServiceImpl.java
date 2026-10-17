@@ -24,7 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 import java.net.URI;
+import java.util.Iterator;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
@@ -154,7 +157,7 @@ public class BannerServiceImpl implements IBannerService
         }
         try
         {
-            if (ImageIO.read(file.getInputStream()) == null)
+            if (!isValidImage(file))
             {
                 throw new ServiceException("上传文件不是有效图片");
             }
@@ -169,6 +172,38 @@ public class BannerServiceImpl implements IBannerService
         catch (Exception exception)
         {
             throw new ServiceException(exception.getMessage());
+        }
+    }
+
+    private boolean isValidImage(MultipartFile file) throws Exception
+    {
+        try (ImageInputStream input = ImageIO.createImageInputStream(file.getInputStream()))
+        {
+            if (input == null)
+            {
+                return false;
+            }
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
+            if (!readers.hasNext())
+            {
+                return false;
+            }
+            ImageReader reader = readers.next();
+            try
+            {
+                reader.setInput(input, true, true);
+                String format = reader.getFormatName();
+                if (!"jpg".equalsIgnoreCase(format) && !"jpeg".equalsIgnoreCase(format)
+                        && !"png".equalsIgnoreCase(format))
+                {
+                    return false;
+                }
+                return reader.getWidth(0) > 0 && reader.getHeight(0) > 0;
+            }
+            finally
+            {
+                reader.dispose();
+            }
         }
     }
 

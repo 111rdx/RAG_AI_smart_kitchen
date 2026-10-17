@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.StringUtils;
+import com.ruoyi.common.constant.Constants;
 import com.ruoyi.domain.dto.RecipeIngredientRequest;
 import com.ruoyi.domain.dto.RecipeQuery;
 import com.ruoyi.domain.dto.RecipeSaveRequest;
@@ -36,6 +37,7 @@ import com.ruoyi.service.IRecipeCategoryService;
 import com.ruoyi.service.IRecipeService;
 import com.ruoyi.service.IRecipeSearchEngine;
 import com.ruoyi.service.ISearchIndexOutboxService;
+import com.ruoyi.framework.config.ServerConfig;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
@@ -65,6 +67,7 @@ public class RecipeServiceImpl implements IRecipeService
     private final IRecommendationService recommendationService;
     private final IRecipeSearchEngine searchEngine;
     private final ISearchIndexOutboxService searchOutboxService;
+    private final ServerConfig serverConfig;
 
     @Override
     public List<RecipeResponse> listPublic(Long userId, RecipeQuery query)
@@ -558,7 +561,47 @@ public class RecipeServiceImpl implements IRecipeService
         response.setIngredients(readIngredients(record.getIngredientsJson()));
         response.setSteps(readSteps(record.getStepsJson()));
         response.setTags(readTags(record.getTagsJson()));
+        response.setCoverUrl(toRequestUrl(response.getCoverUrl()));
+        response.getSteps().forEach(step -> step.setImageUrl(toRequestUrl(step.getImageUrl())));
         return response;
+    }
+
+    private String toRequestUrl(String value)
+    {
+        if (StringUtils.isBlank(value))
+        {
+            return value;
+        }
+        try
+        {
+            java.net.URI uri = java.net.URI.create(value);
+            if (uri.isAbsolute())
+            {
+                String path = uri.getPath();
+                if (path == null || !path.startsWith(Constants.RESOURCE_PREFIX + "/"))
+                {
+                    return value;
+                }
+                return requestBaseUrl() + path;
+            }
+        }
+        catch (IllegalArgumentException ignored)
+        {
+            return value;
+        }
+        return value;
+    }
+
+    private String requestBaseUrl()
+    {
+        try
+        {
+            return serverConfig.getUrl();
+        }
+        catch (IllegalStateException exception)
+        {
+            return "";
+        }
     }
 
     private List<RecipeResponse> toResponses(List<RecipeRecord> records, Long userId)

@@ -33,6 +33,7 @@ server:
 logging:
   level:
     com.ruoyi: debug
+    com.ruoyi.mapper: info
     com.mashang: debug
     org.springframework: warn
 

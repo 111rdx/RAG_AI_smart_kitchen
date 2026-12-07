@@ -32,10 +32,10 @@ public interface IRagService extends IService<RagDocument> {
     /**
      * 搜索相关文档
      */
-    List<RagDocument> searchDocuments(String query);
+    List<RagDocument> searchDocuments(String query, Long userId);
 
     /**
      * 删除文档
      */
-    Boolean deleteDocument(Long id);
+    Boolean deleteDocument(Long id, Long userId);
 }

@@ -166,11 +166,36 @@ search:
 
 # ===== 新增 RAG 配置 =====
 rag:
-  top-k: 3                    # 检索返回的文档数量
-  similarity-threshold: 0.7   # 相似度阈值
-  chunk-size: 500             # 文档分块大小
-  chunk-overlap: 100          # 分块重叠大小
-  max-tokens: 2048            # 最大生成 token 数
+  mode: ${RAG_MODE:HYBRID}
+  index: ${RAG_INDEX:ms_rag_chunks_v1}
+  analyzer: ${RAG_ANALYZER:smartcn}
+  split-mode: ${RAG_SPLIT_MODE:STRUCTURE}
+  chunk-size: ${RAG_CHUNK_SIZE:500}       # Unicode 字符数，不是 Token
+  chunk-overlap: ${RAG_CHUNK_OVERLAP:80}
+  top-k: ${RAG_TOP_K:5}
+  candidate-k: ${RAG_CANDIDATE_K:30}
+  rrf-constant: ${RAG_RRF_CONSTANT:60}
+  context-chars: ${RAG_CONTEXT_CHARS:8000}
+  max-tokens: ${RAG_MAX_TOKENS:1024}
+  generation-timeout-seconds: ${RAG_GENERATION_TIMEOUT_SECONDS:120}
+  embedding:
+    provider: ${RAG_EMBEDDING_PROVIDER:ollama}
+    url: ${RAG_EMBEDDING_URL:http://localhost:11434/api/embed}
+    model: ${RAG_EMBEDDING_MODEL:bge-m3}
+    revision: ${RAG_EMBEDDING_REVISION:v1}
+    dimensions: ${RAG_EMBEDDING_DIMENSIONS:1024}
+    query-prefix: ${RAG_EMBEDDING_QUERY_PREFIX:}
+    document-prefix: ${RAG_EMBEDDING_DOCUMENT_PREFIX:}
+    api-key: ${RAG_EMBEDDING_API_KEY:}
+  rerank:
+    enabled: ${RAG_RERANK_ENABLED:false}
+    url: ${RAG_RERANK_URL:}
+    model: ${RAG_RERANK_MODEL:}
+    api-key: ${RAG_RERANK_API_KEY:}
+  ingest:
+    enabled: ${RAG_INGEST_ENABLED:false}
+    max-attempts: ${RAG_INGEST_MAX_ATTEMPTS:3}
+    lease-seconds: ${RAG_INGEST_LEASE_SECONDS:180}
 
 # Springdoc配置
 springdoc:

@@ -53,9 +53,7 @@ public class AppSecurityConfig {
                                 "/msUserUser/register",
                                 "/msUserUser/getSmsCode",
                                 "/aiChat/stream",
-                                "/aiImage/recognize-stream",
-                                "/aiRag/ask",
-                                "/aiRag/ask-stream"
+                                "/aiImage/recognize-stream"
                         ).permitAll()
                         // 其他需要登录
                         .anyRequest().authenticated()

@@ -23,6 +23,13 @@ public class RagDocument {
     /** 嵌入向量（用于检索） */
     private String embedding;
 
+    /** 已发布索引批次，与 ES 片段版本核对。 */
+    private String indexVersion;
+
+    /** 原始解析结构，用于不丢失页码的重新切分与索引。 */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String parsedSections;
+
     /** 创建用户ID */
     private Long userId;
 

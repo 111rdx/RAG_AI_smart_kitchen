@@ -20,6 +20,8 @@ public class RagResponseVO {
     /** 引用的文档列表 */
     private List<RagDocument> references;
 
+    private List<com.ruoyi.rag.RagTypes.Source> sources;
+
     /** 状态 */
     private Integer status;
 

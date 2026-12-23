@@ -1,0 +1,5 @@
+# 本地开发使用。将文件复制为项目根目录的 supply-local.properties，再填入本机 MySQL 账户。
+# 由 dev 配置读取，实际文件已加入 .gitignore。也可在 IDEA 的环境变量中设置同名参数。
+MYSQL_USERNAME=root
+MYSQL_PASSWORD=
+MYSQL_PORT=3306

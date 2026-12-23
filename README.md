@@ -132,6 +132,21 @@ Redis 是项目基础设施之一，当前 RAG 没有实现答案缓存。使用
 
 ## 运行准备
 
+### 本地供应链演示
+
+1. 在 Navicat 的本地 MySQL 8 连接中以 UTF-8 运行 [supply_qa_local.sql](sql/supply_qa_local.sql)，刷新连接即可看到 `supply_qa`。首次运行请使用全新库，同名库已有业务表时请先核对。脚本包含若依登录、定时任务、RAG 和供应链数据，不包含远程社区业务库。不要对该演示库再执行带删表语句的基础脚本。
+2. 在项目根目录把 [supply-local.properties.example](supply-local.properties.example) 复制为 `supply-local.properties`，填入本机 MySQL 的用户名和密码。实际文件由 Git 忽略。以项目根目录为启动工作目录，或在 IDEA 设置 `MYSQL_USERNAME`、`MYSQL_PASSWORD` 和 `MYSQL_PORT`。默认开发连接为 `127.0.0.1:3306/supply_qa`，可用 `MYSQL_URL` 覆盖。若之前设置过 `SPRING_DATASOURCE_DRUID_MASTER_*` 或命令行数据源参数，请清除这些覆盖。
+3. 确认 Redis 可用，默认地址为 `localhost:6379`。端口不同可设置 `SPRING_DATA_REDIS_PORT`。启动 dev 后端（端口 `11396`），在相邻的 `ms_stu_pro396_admin` 运行 `npm run dev`。演示模式登录后进入 `/supply/analysis`，资料入库入口为 `/rag/documents`。演示账号仅用于本机，勿公开部署。演示中的文档不包含外部向量索引，使用真实向量检索前请重新索引。
+4. 运行 [supply_qa_check.sql](sql/supply_qa_check.sql) 可查看当前目录、原料、配方明细和历史申请。演示库预置 50 种原料、15 种半成品和 30 道菜。已归档的演示轮次不会出现在当前审批列表中。
+
+#### 何时需要原业务表
+
+供应链使用 `sc_*` 表，原料、半成品和菜品配方保存在 `sc_catalog_version.catalog_json`，无需导入社区菜谱。RAG 使用 `rag_document`、`rag_ingest_task` 和 `ai_model_config`。两者共用若依账号与权限。演示库已提供这些表。
+
+原运营仪表盘还需要 `ms_recipe`、`ms_feed`、`ms_content_report`、`ms_feedback`、`ai_chat_log` 和 `food_recognition`。要使用原项目，请在完整业务库的独立副本上跑迁移，并在前端 `.env.development.local` 设置 `VITE_APP_SUPPLY_DEMO=false` 后重启。生产构建默认保留原仪表盘。供应链迁移只创建 4 张 `sc_*` 表，不会同步历史菜谱、聊天记录或用户数据。
+
+### 完整项目环境
+
 这是一套需要数据库、检索服务与模型配置的完整服务端，不是下载后免配置运行的独立演示。
 
 1. **准备环境**：JDK 17、Maven、MySQL、Redis；RAG 使用 Elasticsearch 8 与独立嵌入服务。完整项目其他业务也使用 RabbitMQ；RAG 异步模式需额外启用。

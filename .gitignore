@@ -42,6 +42,7 @@ nbdist/
 *.xml.versionsBackup
 *.swp
 .env
+supply-local.properties
 
 !*/build/*.java
 !*/build/*.html

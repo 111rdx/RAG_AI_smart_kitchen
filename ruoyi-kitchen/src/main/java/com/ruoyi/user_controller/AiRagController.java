@@ -1,8 +1,9 @@
 package com.ruoyi.user_controller;
 
-import com.mashang.service.utils.AppSecurityUtils;
-import com.ruoyi.common.annotation.Anonymous;
+import com.mashang.domain.entity.AppLoginUser;
 import com.ruoyi.common.core.domain.AjaxResult;
+import com.ruoyi.common.core.domain.model.LoginUser;
+import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.domain.entity.RagDocument;
 import com.ruoyi.domain.vo.RagResponseVO;
 import com.ruoyi.service.IRagService;
@@ -24,7 +25,7 @@ import java.util.List;
 
 @Slf4j
 @RestController
-@RequestMapping("/aiRag")
+@RequestMapping({"/aiRag", "/ragWorkbench"})
 @RequiredArgsConstructor
 @Tag(name = "AI RAG 检索增强生成")
 public class AiRagController {
@@ -34,6 +35,39 @@ public class AiRagController {
     private final RagProperties properties;
     private final org.springframework.beans.factory.ObjectProvider<RagIngestJobs> ingestJobs;
     private final DocumentParser parser;
+    private final RagWorkbenchService workbench;
+
+    @GetMapping("/workbench/config")
+    @Operation(summary = "工作台运行参数（不包含密钥或服务地址）")
+    public AjaxResult workbenchConfig() {
+        return AjaxResult.success(workbench.config(getCurrentUserId()));
+    }
+
+    @GetMapping("/workbench/corpus")
+    @Operation(summary = "当前用户已发布语料数量及版本指纹，用于评测复现")
+    public AjaxResult corpusSnapshot() {
+        return AjaxResult.success(workbench.corpus(getCurrentUserId()));
+    }
+
+    @GetMapping("/documents/{id}")
+    @Operation(summary = "自己的文档：已索引片段、实际向量维度及前 8 维预览")
+    public AjaxResult documentDetail(@PathVariable Long id) {
+        return AjaxResult.success(workbench.document(id, getCurrentUserId()));
+    }
+
+    public record TaskView(String id, Long documentId, String indexName, String state, Integer attempts,
+                           String errorCode, java.time.LocalDateTime createTime, java.time.LocalDateTime updateTime) {
+        static TaskView of(com.ruoyi.domain.entity.RagIngestTask task) {
+            return new TaskView(task.getId(), task.getDocumentId(), task.getIndexName(), task.getState(),
+                    task.getAttempts(), task.getErrorCode(), task.getCreateTime(), task.getUpdateTime());
+        }
+    }
+
+    @GetMapping("/tasks")
+    @Operation(summary = "自己的最近 100 条异步任务")
+    public AjaxResult tasks() {
+        return AjaxResult.success(jobs().latest(getCurrentUserId()).stream().map(TaskView::of).toList());
+    }
 
     private RagIngestJobs jobs() {
         RagIngestJobs jobs = ingestJobs.getIfAvailable();
@@ -45,21 +79,21 @@ public class AiRagController {
     @Operation(summary = "异步上传文本，返回任务与文档 ID")
     public AjaxResult enqueueText(@RequestBody TextDocument document) {
         Long owner = getCurrentUserId();
-        return AjaxResult.success(jobs().enqueue(document.title(), parser.text(document.content()), owner));
+        return AjaxResult.success(TaskView.of(jobs().enqueue(document.title(), parser.text(document.content()), owner)));
     }
 
     @PostMapping("/tasks/file")
     @Operation(summary = "异步向量入库，文件解析先校验后创建任务")
     public AjaxResult enqueueFile(@RequestParam("file") MultipartFile file) {
         Long owner = getCurrentUserId();
-        return AjaxResult.success(jobs().enqueue(file.getOriginalFilename(), parser.parse(file), owner));
+        return AjaxResult.success(TaskView.of(jobs().enqueue(file.getOriginalFilename(), parser.parse(file), owner)));
     }
 
     @GetMapping("/tasks/{id}")
     @Operation(summary = "查询自己的异步任务状态")
     public AjaxResult task(@PathVariable String id) {
         var task = jobs().get(id, getCurrentUserId());
-        return task == null ? AjaxResult.error("任务不存在") : AjaxResult.success(task);
+        return task == null ? AjaxResult.error("任务不存在") : AjaxResult.success(TaskView.of(task));
     }
 
     public record TextDocument(String title, String content) { }
@@ -92,8 +126,14 @@ public class AiRagController {
     }
 
     private Long getCurrentUserId() {
-        Long userId = AppSecurityUtils.getAppUserId();
-        RagRetriever.requireUser(userId);
+        // /aiRag 继续走 App 安全链；/ragWorkbench 走现有后台 JWT 安全链。
+        // 只从已经验证的登录主体取归属，不接受请求传入的用户 ID。
+        var authentication = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) throw new ServiceException("请先登录后访问知识库", 401);
+        Object principal = authentication.getPrincipal();
+        Long userId = principal instanceof LoginUser admin ? admin.getUserId()
+                : principal instanceof AppLoginUser app ? app.getUserId() : null;
+        if (userId == null || userId <= 0) throw new ServiceException("请先登录后访问知识库", 401);
         return userId;
     }
 

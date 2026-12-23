@@ -72,6 +72,12 @@ public class RagIngestJobs {
         return tasks.selectOne(new LambdaQueryWrapper<RagIngestTask>().eq(RagIngestTask::getId, id).eq(RagIngestTask::getOwnerId, owner));
     }
 
+    public List<RagIngestTask> latest(Long owner) {
+        RagRetriever.requireUser(owner);
+        return tasks.selectList(new LambdaQueryWrapper<RagIngestTask>().eq(RagIngestTask::getOwnerId, owner)
+                .orderByDesc(RagIngestTask::getCreateTime).last("LIMIT 100"));
+    }
+
     @Scheduled(fixedDelayString = "${rag.ingest.publish-delay-ms:3000}", scheduler = "ragIngestScheduler")
     public void dispatch() {
         LocalDateTime now = LocalDateTime.now();

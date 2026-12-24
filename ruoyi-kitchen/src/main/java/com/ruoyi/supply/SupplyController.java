@@ -16,6 +16,31 @@ import static com.ruoyi.supply.SupplyTypes.*;
 public class SupplyController {
     private final SupplyService service;
     private final SupplyCatalogs catalogs;
+    private final SupplyAgent agent;
+    private final SupplyBindings bindings;
+
+    @PostMapping("/agent")
+    public AjaxResult agent(@RequestBody Question body) {
+        return AjaxResult.success(agent.ask(current(), body.question()));
+    }
+
+    @GetMapping("/bindings")
+    public AjaxResult bindings() {
+        return AjaxResult.success(bindings.list(current()));
+    }
+
+    @PutMapping("/bindings")
+    public AjaxResult bind(@RequestBody SupplyBindings.Selection input) {
+        bindings.bind(current(), input, false);
+        return AjaxResult.success();
+    }
+
+    @DeleteMapping("/bindings")
+    public AjaxResult unbind(@RequestBody SupplyBindings.Selection input) {
+        bindings.bind(current(), input, true);
+        return AjaxResult.success();
+    }
+
     public record Edit(long revision, Catalog catalog) {}
     public record Submit(String ticket, String comment) {}
     public record Question(String question) {}

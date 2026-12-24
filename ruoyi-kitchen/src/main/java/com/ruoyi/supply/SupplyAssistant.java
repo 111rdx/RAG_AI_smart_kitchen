@@ -19,32 +19,38 @@ public final class SupplyAssistant {
     private static final Pattern SUBSTITUTE = Pattern.compile("替代|代替|替换|更换|换成|改用|换为|改成|候选|备选");
     private static final Pattern TRACE = Pattern.compile("影响|门店|店铺|哪些店|菜品|哪些菜|配方|半成品|涉及|追溯|用于|用到|在用");
     private static final Pattern STOCK = Pattern.compile("库存|余量|剩余|存量|有货|多少包|现货");
-    private static final Pattern PRICE = Pattern.compile("价格|报价|成本|多少钱|单价|便宜|贵|采购价|差价");
+    private static final Pattern PRICE = Pattern.compile("价格|报价|成本|多少钱|单价|便宜|贵|采购价|进货价|差价");
     private static final int LIMIT = 20;
 
-    public static Answer ask(Catalog catalog, String question) {
+    // 只用于判断明确提出的需求是否已覆盖；实际操作仍由模型选择。
+    static Set<String> goals(String q, boolean comparison, boolean single) {
+        Set<String> goals = new LinkedHashSet<>();
+        if (comparison) goals.add("compare");
+        if (STOCK.matcher(q).find() || q.matches("(?s).*(还剩|有几包|剩几包|仓库还有).*")) goals.add("inventory");
+        if (PRICE.matcher(q).find() && (!comparison || q.matches("(?s).*(报价|单价|采购价|每包).*"))) goals.add("purchase_quote");
+        if (q.matches("(?s).*(供应商|谁供应|哪家供|供货商|谁供货|净含量|每包多重).*")) goals.add("supplier_catalog");
+        if (q.matches("(?s).*(规格书|说明书|配料表|原文|证据|过敏原).*")) goals.add("specification");
+        if (single && (SUBSTITUTE.matcher(q).find() || DISRUPTION.matcher(q).find() && !TRACE.matcher(q).find())) goals.add("candidate_search");
+        if (!comparison && (TRACE.matcher(q).find() || single && DISRUPTION.matcher(q).find())) goals.add("impact");
+        return goals;
+    }
+
+    static Resolution resolve(Catalog catalog, String question) {
         if (question == null || question.isBlank() || question.length() > 500)
             throw new IllegalArgumentException("请输入 1 至 500 字的供应链问题");
         String q = normalize(question).replace("->", "→");
-        var tools = new ArrayList<>(List.of("supplier_catalog"));
         List<String> unknown = new ArrayList<>();
         var mentions = mentions(catalog, q, unknown);
         List<Material> options = mentions.stream().flatMap(m -> m.options.stream()).distinct().toList();
-        if (!unknown.isEmpty()) return clarify("目录中未找到编码 " + String.join("、", unknown) + "，请核对后重试。", options);
-        if (mentions.isEmpty()) return clarify("请提供完整原料编码、品牌或名称。", catalog.materials());
+        if (!unknown.isEmpty()) return unresolved("目录中未找到编码 " + String.join("、", unknown) + "，请核对后重试。", options);
+        if (mentions.isEmpty()) return unresolved("请提供完整原料编码、品牌或名称。", catalog.materials());
         if (mentions.stream().anyMatch(m -> m.options.size() != 1))
-            return clarify("匹配到多个原料，请用完整编码确认。", options);
-        if (options.size() > 2) return clarify("请明确一种原料，或指定原料与替代品的两个编码。", options);
+            return unresolved("匹配到多个原料，请用完整编码确认。", options);
+        if (options.size() > 2) return unresolved("请明确一种原料，或指定原料与替代品的两个编码。", options);
 
-        boolean disruption = DISRUPTION.matcher(q).find(), replace = SUBSTITUTE.matcher(q).find() || q.contains("→");
-        if (options.size() == 1 && disruption) replace = true;
-        boolean stock = STOCK.matcher(q).find(), price = PRICE.matcher(q).find();
-        boolean trace = TRACE.matcher(q).find() || replace || disruption;
         List<Material> rows = new ArrayList<>(options);
-        Impact impact = null;
-        Analysis comparison = null;
-        StringBuilder text = new StringBuilder("按当前部门目录快照查询。");
-        if (options.size() == 2 && replace) {
+        boolean compare = options.size() == 2 && (SUBSTITUTE.matcher(q).find() || q.contains("→"));
+        if (compare) {
             Mention first = mentions.get(0);
             Mention second = mentions.stream().filter(m -> !m.options.equals(first.options)).findFirst().orElseThrow();
             String between = q.substring(first.end, second.start);
@@ -54,8 +60,32 @@ public final class SupplyAssistant {
                 Collections.reverse(rows);
             } else if (!DISRUPTION.matcher(between).find()
                     && !between.matches("(?s).*(换成|换为|改用|改成|替代为|替代成|被|用|→).*")) {
-                return clarify("请确认替代方向，例如“将 " + rows.get(0).code() + " 换成 " + rows.get(1).code() + "”。", options);
+                return unresolved("请确认替代方向，例如“将 " + rows.get(0).code() + " 换成 " + rows.get(1).code() + "”。", options);
             }
+        }
+        return new Resolution(List.copyOf(rows), compare, null);
+    }
+
+    record Resolution(List<Material> materials, boolean compare, Answer clarification) {}
+    private static Resolution unresolved(String message, List<Material> options) {
+        return new Resolution(List.of(), false, clarify(message, options));
+    }
+
+    public static Answer ask(Catalog catalog, String question) {
+        var resolution = resolve(catalog, question);
+        if (resolution.clarification() != null) return resolution.clarification();
+        var options = resolution.materials();
+        var tools = new ArrayList<>(List.of("supplier_catalog"));
+        String q = normalize(question).replace("->", "→");
+        boolean disruption = DISRUPTION.matcher(q).find(), replace = SUBSTITUTE.matcher(q).find() || q.contains("→");
+        if (options.size() == 1 && disruption) replace = true;
+        boolean stock = STOCK.matcher(q).find(), price = PRICE.matcher(q).find();
+        boolean trace = TRACE.matcher(q).find() || replace || disruption;
+        List<Material> rows = new ArrayList<>(options);
+        Impact impact = null;
+        Analysis comparison = null;
+        StringBuilder text = new StringBuilder("按当前部门目录快照查询。");
+        if (options.size() == 2 && replace) {
             comparison = SupplyAnalyzer.analyze(catalog, rows.get(0).code(), rows.get(1).code());
             impact = comparison.impact();
             text.append(rows.get(0).code()).append(" 换成 ").append(rows.get(1).code()).append("，");

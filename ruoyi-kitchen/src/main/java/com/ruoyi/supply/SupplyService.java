@@ -18,6 +18,7 @@ public class SupplyService {
     private final SupplyStore store;
     private final SupplyCatalogs catalogs;
     private final SupplyEvidence evidence;
+    private final SupplyBindings bindings;
 
     private Workspace view(SupplyActor user, SupplyStore.Snapshot snapshot) {
         return new Workspace(user.scope(), user.permissions(), snapshot.demo(), snapshot.revision(), snapshot.catalog());
@@ -52,8 +53,13 @@ public class SupplyService {
     public Report analyze(SupplyActor user, AnalyzeRequest query) {
         var current = store.load(user.deptId(), false);
         var result = SupplyAnalyzer.analyze(current.catalog(), query.sourceCode(), query.targetCode());
+        bindings.check(user.deptId(), user.id(), current.start(), result.source(), query.sourceDocumentId(), null);
+        bindings.check(user.deptId(), user.id(), current.start(), result.target(), query.targetDocumentId(), null);
         EvidenceResult sources = evidence.collect(query, result, user.id());
-        boolean apply = user.permissions().contains("APPLY") && !"BLOCK".equals(result.risk());
+        boolean complete = sources.sources().stream().anyMatch(e -> "SOURCE".equals(e.side()))
+                && sources.sources().stream().anyMatch(e -> "TARGET".equals(e.side()));
+        if (complete) bindings.verify(user.deptId(), user.id(), current.start(), result, sources.sources());
+        boolean apply = complete && user.permissions().contains("APPLY") && !"BLOCK".equals(result.risk());
         var report = new Report(result, sources, apply ? UUID.randomUUID().toString() : null);
         if (apply) store.draft(user, current.revision(), report);
         return report;
@@ -71,7 +77,7 @@ public class SupplyService {
         var draft = store.ownedDraft(user, current.start(), ticket);
         if (draft.created().isBefore(LocalDateTime.now().minusMinutes(30)))
             throw new IllegalArgumentException("分析已超过 30 分钟，请重新分析");
-        verify(current, draft);
+        verify(user.deptId(), current, draft);
         store.transition(user, draft, "PURCHASE", "SUBMIT", note(comment, false));
         return store.one(user.deptId(), current.start(), draft.id());
     }
@@ -107,7 +113,7 @@ public class SupplyService {
             default -> throw new IllegalArgumentException("该申请已结束，不能重复处理");
         }
         String note = note(decision.comment(), !"PUBLISH".equals(action));
-        if (!"REJECT".equals(action)) verify(current, req);
+        if (!"REJECT".equals(action)) verify(user.deptId(), current, req);
         if ("PUBLISHED".equals(next)) {
             Catalog revised = SupplyCatalogs.replace(current.catalog(), req.report().analysis());
             store.save(user, current, revised, current.demo(), id);
@@ -116,12 +122,13 @@ public class SupplyService {
         return store.one(user.deptId(), current.start(), id);
     }
 
-    private void verify(SupplyStore.Snapshot snapshot, SupplyStore.Request req) {
+    private void verify(long snapshotDept, SupplyStore.Snapshot snapshot, SupplyStore.Request req) {
         var prior = req.report().analysis();
         var now = SupplyAnalyzer.analyze(snapshot.catalog(), prior.source().code(), prior.target().code());
         if (!now.fingerprint().equals(prior.fingerprint()) || !now.risk().equals(prior.risk()))
             throw new IllegalArgumentException("配方、门店或原料数据已变更，请重新分析后提交");
         if ("BLOCK".equals(now.risk())) throw new IllegalArgumentException("存在阻断项，不能提交或发布");
+        bindings.verify(snapshotDept, req.owner(), snapshot.start(), now, req.report().evidence().sources());
         evidence.verify(req.report().evidence().sources(), req.owner());
     }
 

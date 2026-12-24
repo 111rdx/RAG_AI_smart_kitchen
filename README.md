@@ -1,4 +1,4 @@
-# 码上智厨 · 餐饮供应链原料替代与配方审查
+# 膳链智审——餐饮供应链原料替代与配方审查系统
 
 **常用调味酱断供，换一个品牌会影响哪些菜和门店？** 采购可以在这里查库存、比较每克成本，研发可以沿配方找到受影响的菜品，核对两份规格书，再决定是否批准替代。
 
@@ -16,10 +16,10 @@ flowchart TD
     E[本人已发布的两份规格书] --> F[分别检索原文和出处]
     C --> G[替代分析报告]
     D --> G
-    F -. 可选证据 .-> G
+    F -. 提交需双侧证据 .-> G
     G --> H{有阻断项吗}
     H -->|有| I[核对缺失资料或更换候选]
-    H -->|无| J[申请替代]
+    H -->|无| J[核对双侧证据并申请替代]
     J --> K[采购审核]
     K --> L[研发由另一账号审核]
     L --> M[复核变更并发布新版本]
@@ -105,10 +105,25 @@ java -jar ruoyi-admin/target/ruoyi-admin.jar --spring.profiles.active=dev
 
 两份预置规格书属于 `qa_ops`，`qa_rd` 无法在个人文档列表中选取这两份资料，但可以查看已提交申请快照中的证据。供应链目录按部门共享，RAG 文档按个人账号隔离。
 
+## 多工具 Agent 与规格书绑定
+
+1. 运行本机 Ollama，准备 `qwen3.5:2b` 和 `bge-m3`。Agent 默认访问 `http://127.0.0.1:11434/api/chat`，可用 `SUPPLY_AGENT_URL`、`SUPPLY_AGENT_MODEL` 和 `SUPPLY_AGENT_TIMEOUT_SECONDS` 修改。需要支持 JSON Schema 和 `think=false` 的 Ollama 模型。复核草稿与 Agent 规划分开。未配置活动聊天模型且默认 Ollama 使用 qwen3.5 时，模型只选择双方相关原句，服务端核对归属并拼接原文，复核重点取自规则。其他聊天模型仍使用原生成路径，引用校验无法证明内容正确。
+2. 完整检索使用 Elasticsearch 和 BGE-M3。设置 `SEARCH_ELASTICSEARCH_ENABLED=true`、`RAG_MODE=HYBRID`，默认分词器需要 smartcn。只运行同步入库时可以关闭 RabbitMQ 监听并设 `RAG_INGEST_ENABLED=false`。要使用异步入库，请准备 RabbitMQ 和对应虚拟主机，打开监听并设 `RAG_INGEST_ENABLED=true`。演示库缺少旧菜谱表 `ms_recipe`，启动时旧菜谱索引初始化可能报警。请用 RAG 工作台的检索诊断确认当前索引和向量结果。
+3. 用 `qa_ops` 在资料入库页重建两份示例规格书的索引。在原料替代分析页选择 `MAT-001` 和 `MAT-002`，分别选择 A、B 规格书，核对供应商后点击“确认绑定”。系统检查个人文档归属、发布批次和正文中的独立编码、规格版本。供应商由人核对，绑定时取目录中的值。重新索引或规格换版后须重新确认。未绑定也可预览规则结果。
+4. 进入供应链问答，选择“Agent 多工具”，输入“MAT-002 库存和报价是多少？”或“MAT-001 断供，能用 MAT-002 替代吗？哪些门店受影响？”。展开工具记录和引用。模型不可用时，可手动切换规则查询。
+5. 在发布变更前进入业务评测，先跑 5 题或运行完整 50 题。评测使用当前演示目录和本人绑定，只给前两种原料绑定示例资料。更换目录、发布配方或改绑文档会影响对照结果。
+
+### 执行边界
+
+- 服务端先按目录解析原料和明确的替代方向，无法确定时要求澄清。模型根据问题、允许的操作和已有结果选择下一步。操作和参数由枚举约束，服务端再次检查，明确需求已满足就停止。单次最多 8 次工具调用，默认 90 秒，最多 4 个并发任务。
+- Agent 与 MCP 共用目录查询和分析逻辑，Agent 额外提供 `compare` 和 `specification`。替代问题强制核对双方资料与规则。记录区分模型选择 `MODEL`、系统复核 `GUARD`，不展示内部推理。模型不接收规格书原文，回答由工具结果拼成。启用第三方服务前请评估问题、查询摘要与业务数据的传输范围。
+- 库存和报价来自部门快照。候选仍按结构化规则筛选。Agent 没有提交、审批、发布工具。点击“前往替代分析”可带入编码，重新分析后由人确认提交。更换绑定会使原引用不匹配的待审申请失效，旧版无双侧证据的待审单需驳回后重新申请。
+- 50 题是开发回归集。按业务结果、工具参数、引用或澄清判定，缺少绑定时正确转人工可算答对，工具本身仍记失败。风险题只核验方向、风险等级与指定原因。模型工具命中按实际模型选择次数计算，系统补查不计入。不能据此推断生产准确率或生成内容的事实正确性。
+
 ## 演示流程
 
-1. 使用 `qa_ops` 进入 **供应链问答**，输入“MAT-001 断供，能用 MAT-002 替代吗？哪些门店受影响？”核对湖滨店、西城店和科创园店。问答按中文关键词和原料编码识别有限的查询意图，只读查询不会产生申请。
-2. 打开 **原料替代分析**，选择 `MAT-001` 和 `MAT-002`。打开“检索个人规格书”，分别选择 A、B 品牌的示例规格书。首次运行可关闭“生成 AI 复核草稿”，点击“开始分析”。
+1. 使用 `qa_ops` 进入 **供应链问答**，输入“MAT-001 断供，能用 MAT-002 替代吗？哪些门店受影响？”核对湖滨店、西城店和科创园店。可切换规则与 Agent 两种模式，只读查询不会产生申请。
+2. 打开 **原料替代分析**，选择 `MAT-001` 和 `MAT-002`。打开“检索个人规格书”，分别选择 A、B 品牌的示例规格书并确认绑定。首次运行可关闭“生成 AI 复核草稿”，点击“开始分析”。
 3. 核对影响路径、钠含量差异、单位成本与引用原文。也可在下拉框手动选择 `MAT-003`，观察新增小麦过敏原如何阻断提交。
 4. 重新分析 `MAT-001 → MAT-002`，点击“申请替代”。使用 `qa_ops` 在 **变更审批** 中完成采购审核，换用 `qa_rd` 完成研发审核，最后由 `qa_ops` 发布。
 5. 在 **原料与配方** 查看直接使用原料的 `PREP-01`、`PREP-02`。发布会改变部门目录。若只希望验证示例结果，可在 **业务评测** 运行固定示例基准，无需提交或发布。
@@ -119,7 +134,7 @@ java -jar ruoyi-admin/target/ruoyi-admin.jar --spring.profiles.active=dev
 
 | 候选 | 结果 | 处理 |
 | --- | --- | --- |
-| `MAT-004` | `OK` 规则检查通过 | 可申请，仍须采购和研发审批 |
+| `MAT-004` | `OK` 规则检查通过 | 补齐证据后可申请，仍须采购和研发审批 |
 | `MAT-002` | `REVIEW` 需人工复核 | 钠含量变化，需复核用量 |
 | `MAT-003` | `BLOCK` 禁止申请 | 新增小麦过敏原 |
 | `MAT-005` | `BLOCK` 禁止申请 | 缺少钠含量资料 |
@@ -128,7 +143,7 @@ java -jar ruoyi-admin/target/ruoyi-admin.jar --spring.profiles.active=dev
 
 账号须有所属部门。可为岗位配置 `supply_view`、`supply_edit`、`supply_apply`、`supply_purchase`、`supply_rd`、`supply_publish` 角色，或对应的 `supply:view` 等权限。后台管理员拥有全部操作权限，采购与研发仍须使用不同账号。采购、研发和发布人可查看本部门的申请，其他岗位仅能查看自己的申请。
 
-有申请权限且无阻断项时，分析接口会签发本人可用、30 分钟有效的一次性票据。提交、审核通过和发布时都会重新核对相关原料和配方、门店、风险以及已引用文档的版本。相关数据变化时需要重新分析。审核或驳回必须填写意见。
+有申请权限、双方均有当前绑定的有效引用且无阻断项时，分析接口会签发本人可用、30 分钟有效的一次性票据。提交、审核通过和发布时都会重新核对相关原料和配方、门店、风险以及已引用文档的版本。相关数据变化时需要重新分析。审核或驳回必须填写意见。
 
 ### 发布对配方的影响
 
@@ -142,6 +157,8 @@ java -jar ruoyi-admin/target/ruoyi-admin.jar --spring.profiles.active=dev
 | --- | --- |
 | `GET /supply/workspace`、`PUT /supply/catalog` | 获取部门目录与权限，携带当前 `revision` 保存目录 |
 | `GET /supply/candidates?sourceCode=MAT-001` | 获取无阻断项的候选 |
+| `POST /supply/agent` | 只读规划、工具调用记录、依据及用量 |
+| `GET / PUT / DELETE /supply/bindings` | 查看、确认、更改或解除个人规格书关联 |
 | `POST /supply/ask`、`POST /supply/analyze` | 只读问答、两种原料的替代分析 |
 | `POST /supply/changes`、`GET /supply/changes` | 凭票据申请，查询本轮可见的最近 100 条非草稿记录 |
 | `POST /supply/changes/{id}/decision` | 传入 `expectedStatus`、`action` 和 `comment`，处理审核、驳回或发布 |
@@ -180,10 +197,11 @@ java -jar ruoyi-admin/target/ruoyi-admin.jar --spring.profiles.active=dev
 
 ## 数据与原业务表
 
-本地演示使用 [初始化脚本](sql/supply_qa_local.sql)。在已有完整项目上升级时，先备份并在独立副本验证 [Flyway 迁移](ruoyi-admin/src/main/resources/db/migration/V20261223_01__supply_review.sql)。该迁移仅创建四张供应链表。
+本地演示使用 [初始化脚本](sql/supply_qa_local.sql)。在已有完整项目上升级时，先备份并在独立副本验证 [Flyway 迁移](ruoyi-admin/src/main/resources/db/migration/V20261223_01__supply_review.sql)。初始迁移创建四张供应链表，[后续迁移](ruoyi-admin/src/main/resources/db/migration/V20261224_01__supply_spec_binding.sql) 新增个人规格书绑定表。已运行旧版演示库时，正常启动后端由 Flyway 增量建表即可，无需重灌。
 
 | 表 | 保存的数据 |
 | --- | --- |
+| `sc_spec_binding` | 部门、目录轮次、账号、原料、供应商、规格版本及文档批次 |
 | `sc_workspace` | 部门当前目录版本、演示状态和当前轮次起始版本 |
 | `sc_catalog_version` | 每个版本的 `catalog_json`，含原料、半成品、菜品、门店、报价和库存 |
 | `sc_substitution` | 分析报告快照、申请及当前审批阶段 |
@@ -194,6 +212,8 @@ java -jar ruoyi-admin/target/ruoyi-admin.jar --spring.profiles.active=dev
 **只用供应链功能无需恢复原社区数据。** 原运营仪表盘依赖 `ms_recipe`、`ms_feed`、`ms_content_report`、`ms_feedback`、`ai_chat_log` 和 `food_recognition`。原推荐模块每天凌晨 3 点执行的清理任务还会访问 `ms_recommendation_behavior`，仅使用演示库长期运行时该任务可能报缺表。需要旧业务时请连接完整业务库的独立副本，在前端 `.env.development.local` 设置 `VITE_APP_SUPPLY_DEMO=false` 后重启。生产构建默认使用旧仪表盘。
 
 ## 评测与代码导航
+
+[查看 50 题实测记录、耗时和计分限制](docs/supply-agent-evaluation.md)。
 
 **业务评测**提供 8 条固定样例，也可以上传 1 至 50 条独立标注，在当前目录评测菜品召回率、门店召回率、错误放行率、提示遗漏率和风险判断准确率。没有对应标注时，该指标返回 `null`。**RAG 工作台**另用 Hit@K、Recall@K、MRR@K、nDCG@K 等指标评估检索效果。两组指标都不能替代人工检查生成内容。
 
@@ -209,4 +229,4 @@ java -jar ruoyi-admin/target/ruoyi-admin.jar --spring.profiles.active=dev
 
 ## 团队与许可
 
-码上智厨基于 [若依](https://gitee.com/y_project/RuoYi-Vue) 开发。阮冬旭（Git 提交账号 `ruand`）主要参与原项目的模型接入、智能对话、食物识别与知识库问答，后续在 RAG 基础上扩展了供应链审查。社区、菜谱等业务由团队协作完成，具体贡献可查阅提交历史。保留原版权声明和 [许可证](LICENSE)。
+膳链智审基于 [若依](https://gitee.com/y_project/RuoYi-Vue) 开发。阮冬旭（Git 提交账号 `ruand`）主要参与原项目的模型接入、智能对话、食物识别与知识库问答，后续在 RAG 基础上扩展了供应链审查。社区、菜谱等业务由团队协作完成，具体贡献可查阅提交历史。保留原版权声明和 [许可证](LICENSE)。

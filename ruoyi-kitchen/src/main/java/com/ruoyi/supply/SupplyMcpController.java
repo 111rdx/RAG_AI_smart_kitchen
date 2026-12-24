@@ -134,7 +134,7 @@ public class SupplyMcpController {
                 try {
                     Workspace snapshot = service.workspace(actor);
                     JsonNode data = json.valueToTree(Map.of("revision", snapshot.revision(), "demo", snapshot.demo(),
-                            "note", NOTE, "data", query(name, snapshot.catalog(), args)));
+                            "note", NOTE, "data", SupplyTools.query(json, name, snapshot.catalog(), args)));
                     result = Map.of("structuredContent", data, "content", text(data.toString()), "isError", false);
                 } catch (IllegalArgumentException invalid) {
                     result = Map.of("isError", true, "content", text(invalid.getMessage()));
@@ -153,31 +153,6 @@ public class SupplyMcpController {
         } catch (IllegalArgumentException invalid) {
             return true;
         }
-    }
-
-    private Object query(String name, Catalog catalog, JsonNode args) {
-        String code = args.path("code").textValue();
-        if ("impact".equals(name)) return SupplyAnalyzer.impact(catalog, code);
-        if ("candidate_search".equals(name)) return page(SupplyAnalyzer.candidates(catalog, code), args);
-        if ("supplier_catalog".equals(name)) {
-            String q = args.path("query").asText("").strip().toLowerCase(Locale.ROOT);
-            return page(catalog.materials().stream().filter(m -> String.join(" ", m.code(), m.brand(), m.name(), m.supplier())
-                    .toLowerCase(Locale.ROOT).contains(q)).toList(), args);
-        }
-        Material m = catalog.materials().stream().filter(row -> row.code().equals(code)).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("当前目录没有该原料"));
-        ObjectNode info = json.createObjectNode().put("code", code).put("supplier", m.supplier())
-                .put("packSize", m.packSize()).put("unit", m.unit());
-        return switch (name) {
-            case "inventory" -> info.put("stockPacks", m.stock());
-            case "purchase_quote" -> info.put("pricePerPack", m.price());
-            default -> throw new IllegalArgumentException("未知工具");
-        };
-    }
-
-    private Map<String, Object> page(List<Material> rows, JsonNode args) {
-        int offset = args.path("offset").asInt(0), limit = args.path("limit").asInt(20);
-        return Map.of("total", rows.size(), "offset", offset, "items", rows.stream().skip(offset).limit(limit).toList());
     }
 
     private List<?> text(String value) {

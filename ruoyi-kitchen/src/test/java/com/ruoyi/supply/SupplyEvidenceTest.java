@@ -138,6 +138,34 @@ class SupplyEvidenceTest {
         verify(prompt, times(4)).messages(any(Message[].class));
     }
 
+    @Test void localDraftDisablesThinkingAndKeepsCitationCheck() throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var calls = new LinkedBlockingQueue<JsonNode>();
+        server.createContext("/api/chat", exchange -> {
+            calls.add(json.readTree(exchange.getRequestBody()));
+            String text = calls.size() == 1 ? "{\"SOURCE\":\"S1-1\",\"TARGET\":\"S2-1\"}"
+                    : "{\"SOURCE\":\"S1-1\",\"TARGET\":\"S1-1\"}";
+            byte[] body = json.writeValueAsBytes(Map.of("done",true,"message",Map.of("content",text)));
+            exchange.sendResponseHeaders(200, body.length);
+            try (var out = exchange.getResponseBody()) { out.write(body); }
+        });
+        server.start();
+        try {
+            org.springframework.test.util.ReflectionTestUtils.setField(service, "ollamaBase",
+                    "http://127.0.0.1:" + server.getAddress().getPort());
+            org.springframework.test.util.ReflectionTestUtils.setField(service, "ollamaModel", "qwen3.5:2b");
+            config.setMode(RagProperties.RetrievalMode.LIKE);
+            when(docs.selectOne(any(Wrapper.class))).thenReturn(doc(1), doc(2), doc(1), doc(2));
+            when(docs.selectCount(any(Wrapper.class))).thenReturn(1L);
+            var request = new AnalyzeRequest("A","B",1L,2L,true);
+            String draft = service.collect(request,analysis,7L).summary();
+            assertTrue(draft.contains("原料原文 [S1] 配料为大豆"), draft);
+            assertTrue(draft.contains("候选原文 [S2] 配料为大豆"), draft);
+            assertTrue(service.collect(request,analysis,7L).summary().isBlank());
+            assertFalse(calls.remove().path("think").asBoolean(true));
+        } finally { server.stop(0); }
+    }
+
     @Test void elasticSearchFiltersOwnerDocumentAndBatchInsideBothQueries() throws Exception {
         var requests = new LinkedBlockingQueue<JsonNode>();
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

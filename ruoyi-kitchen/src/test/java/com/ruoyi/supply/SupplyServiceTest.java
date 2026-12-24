@@ -40,9 +40,16 @@ class SupplyServiceTest {
         db = new JdbcTemplate(ds);
         tx = new TransactionTemplate(new DataSourceTransactionManager(ds));
         var json = new ObjectMapper();
-        service = new SupplyService(new SupplyStore(ds, json), new SupplyCatalogs(json), evidence);
-        when(evidence.collect(any(), any(), anyLong())).thenReturn(new EvidenceResult(List.of(), "", List.of()));
+        service = new SupplyService(new SupplyStore(ds, json), new SupplyCatalogs(json), evidence, mock(SupplyBindings.class));
+        when(evidence.collect(any(), any(), anyLong())).thenReturn(new EvidenceResult(List.of(
+                new Evidence("SOURCE","S1",1L,"A",1,"a","1:1","v1"),
+                new Evidence("TARGET","S2",2L,"B",1,"b","2:1","v1")), "", List.of()));
         service.demo(ops, true);
+    }
+
+    @Test void noTicketWithoutBothSides() {
+        when(evidence.collect(any(), any(), anyLong())).thenReturn(new EvidenceResult(List.of(), "", List.of()));
+        assertNull(report().ticket());
     }
 
     private Report report() {

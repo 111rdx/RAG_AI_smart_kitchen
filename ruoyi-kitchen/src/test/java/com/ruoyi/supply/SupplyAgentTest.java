@@ -30,6 +30,18 @@ class SupplyAgentTest {
                 .when(planner).next(anyString(), anyList(), anyList(), anyInt());
     }
 
+    @Test void forwardsOnlyRequestedFieldsOnceInMentionOrder() {
+        plan("specification MAT-002");
+        var fields = List.of(SpecField.STORAGE, SpecField.SODIUM, SpecField.ALLERGEN);
+        when(bindings.lookup(eq(user), eq(snapshot), any(), eq(fields))).thenReturn(
+                new EvidenceResult(List.of(new Evidence("MAT-002", "S1", 2L, "规格书", 1,
+                        "冷藏、钠、过敏原", "2:1", "batch")), "", List.of()));
+        var result = agent.ask(user, "MAT-002 怎么保存？营养成分表里的钠含量、钠和过敏原呢？");
+        assertEquals("DONE", result.status());
+        verify(bindings).lookup(eq(user), eq(snapshot), any(), eq(fields));
+        verify(planner).next(anyString(), anyList(), anyList(), anyInt());
+    }
+
     @Test void modelReceivesResultsButCannotContinueOnceBothQuestionsAreAnswered() {
         plan("purchase_quote MAT-002", "inventory MAT-002", "impact MAT-002");
         var result = agent.ask(user, "MAT-002 库存和报价");

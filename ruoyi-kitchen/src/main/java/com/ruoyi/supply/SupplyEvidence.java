@@ -55,19 +55,19 @@ public class SupplyEvidence {
                 ? a : selected(request.targetDocumentId(), userId);
         List<Evidence> sources = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
-        append("SOURCE", "原料 A", a, analysis.source(), sources, warnings);
-        append("TARGET", "候选 B", b, analysis.target(), sources, warnings);
+        append("SOURCE", "原料 A", a, analysis.source(), List.of(), sources, warnings);
+        append("TARGET", "候选 B", b, analysis.target(), List.of(), sources, warnings);
         verify(sources, userId);
         String summary = request.generate() ? draft(analysis, sources, warnings) : "";
         return new EvidenceResult(List.copyOf(sources), summary, List.copyOf(warnings));
     }
 
-    EvidenceResult lookup(Material material, Long owner, long id, String version) {
+    EvidenceResult lookup(Material material, Long owner, long id, String version, List<SpecField> fields) {
         RagDocument doc = selected(id, owner);
         if (!version.equals(doc.getIndexVersion())) throw new IllegalArgumentException("规格书版本已改变，请重新绑定");
         var sources = new ArrayList<Evidence>();
         var warnings = new ArrayList<String>();
-        append(material.code(), material.code(), doc, material, sources, warnings);
+        append(material.code(), material.code(), doc, material, fields, sources, warnings);
         verify(sources, owner);
         return new EvidenceResult(List.copyOf(sources), "", List.copyOf(warnings));
     }
@@ -105,14 +105,45 @@ public class SupplyEvidence {
         }
     }
 
-    private void append(String side, String label, RagDocument doc, Material material,
+    private void append(String side, String label, RagDocument doc, Material material, List<SpecField> fields,
                         List<Evidence> sources, List<String> warnings) {
         if (doc == null) {
             warnings.add(label + " 未选择规格书，请人工核对原始资料。");
             return;
         }
-        String query = identity(material) + " " + String.join(" ", FIELDS);
-        List<Hit> hits = search(query, label, material, doc, warnings);
+        List<SpecField> plan = fields.isEmpty() ? List.of(SpecField.GENERAL) : fields;
+        List<List<Hit>> rankings = new ArrayList<>();
+        List<Chunk> localChunks = new ArrayList<>();
+        for (SpecField field : plan) {
+            if (Thread.currentThread().isInterrupted()) throw new IllegalStateException("执行已取消");
+            String query = field == SpecField.GENERAL ? identity(material) + " " + String.join(" ", FIELDS)
+                    : field.query;
+            List<Hit> hits = search(query, field, label, material, doc, localChunks, warnings);
+            if (hits.isEmpty() && field != SpecField.GENERAL)
+                warnings.add(label + " 未找到“" + field.keywords.get(0) + "”相关片段，请人工核对。");
+            rankings.add(rerank(query, label, hits, warnings));
+        }
+        // 每轮从各字段各取同一名次，避免第一个字段独占所有引用。
+        int limit = Math.min(Math.max(3, plan.size()), properties.getTopK());
+        if (plan.size() > limit) warnings.add(label + " 查询字段数超过证据上限，请拆分提问以核对各字段。");
+        Map<String, Chunk> selected = new LinkedHashMap<>();
+        int depth = rankings.stream().mapToInt(List::size).max().orElse(0);
+        for (int rank = 0; rank < depth && selected.size() < limit; rank++) {
+            for (var ranking : rankings) {
+                if (rank >= ranking.size()) continue;
+                Chunk chunk = ranking.get(rank).chunk();
+                selected.putIfAbsent(chunk.chunkId(), chunk);
+                if (selected.size() == limit) break;
+            }
+        }
+        if (selected.isEmpty()) warnings.add(label + " 未找到有效规格片段，请人工核对。");
+        for (Chunk chunk : selected.values()) {
+            sources.add(new Evidence(side, "S" + (sources.size() + 1), doc.getId(), doc.getTitle(),
+                    chunk.page(), chunk.content(), chunk.chunkId(), doc.getIndexVersion()));
+        }
+    }
+
+    private List<Hit> rerank(String query, String label, List<Hit> hits, List<String> warnings) {
         if (properties.getRerank().isEnabled() && !hits.isEmpty()) {
             try {
                 hits = reranker.rerank(query, hits);
@@ -120,15 +151,11 @@ public class SupplyEvidence {
                 warnings.add(label + " 重排服务不可用，保留原检索顺序。");
             }
         }
-        if (hits.isEmpty()) warnings.add(label + " 未找到有效规格片段，请人工核对。");
-        for (Hit hit : hits.stream().limit(Math.min(3, properties.getTopK())).toList()) {
-            Chunk chunk = hit.chunk();
-            sources.add(new Evidence(side, "S" + (sources.size() + 1), doc.getId(), doc.getTitle(),
-                    chunk.page(), chunk.content(), chunk.chunkId(), doc.getIndexVersion()));
-        }
+        return hits;
     }
 
-    private List<Hit> search(String query, String label, Material material, RagDocument doc, List<String> warnings) {
+    private List<Hit> search(String query, SpecField field, String label, Material material, RagDocument doc,
+                             List<Chunk> localChunks, List<String> warnings) {
         RetrievalMode mode = properties.getMode();
         if (mode != RetrievalMode.LIKE) {
             try {
@@ -152,10 +179,13 @@ public class SupplyEvidence {
             warnings.add(label + " 已改用选定规格书的本地文本匹配。");
         }
         try {
-            List<Section> sections = doc.getParsedSections() == null ? parser.text(doc.getContent())
-                    : json.readValue(doc.getParsedSections(), new TypeReference<>() {});
-            return chunker.split(doc.getId(), doc.getUserId(), doc.getIndexVersion(), doc.getTitle(), sections)
-                    .stream().map(c -> new Hit(c, score(c, material), null)).filter(hit -> hit.score() > 0)
+            // 仅在本次单文档查询内复用切片，避免多字段降级时反复解析全文。
+            if (localChunks.isEmpty()) {
+                List<Section> sections = doc.getParsedSections() == null ? parser.text(doc.getContent())
+                        : json.readValue(doc.getParsedSections(), new TypeReference<>() {});
+                localChunks.addAll(chunker.split(doc.getId(), doc.getUserId(), doc.getIndexVersion(), doc.getTitle(), sections));
+            }
+            return localChunks.stream().map(c -> new Hit(c, score(c, material, field), null)).filter(hit -> hit.score() > 0)
                     .sorted(Comparator.comparingDouble(Hit::score).reversed()).limit(properties.getCandidateK()).toList();
         } catch (IOException | RuntimeException unavailable) {
             warnings.add(label + " 本地文档解析失败。");
@@ -169,8 +199,12 @@ public class SupplyEvidence {
                 && h.chunk().content() != null && !h.chunk().content().isBlank()).toList();
     }
 
-    private int score(Chunk chunk, Material material) {
+    private int score(Chunk chunk, Material material, SpecField field) {
         String text = chunk.heading() + "\n" + chunk.content();
+        if (field != SpecField.GENERAL) {
+            if (!field.pattern.matcher(text).find()) return 0;
+            return 1 + (int) field.keywords.stream().filter(text::contains).count();
+        }
         int attributes = (int) FIELDS.stream().filter(text::contains).count();
         int matches = (int) identifiers(material).filter(text::contains).count();
         return 10 * matches + attributes;

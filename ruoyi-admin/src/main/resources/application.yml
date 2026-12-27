@@ -237,6 +237,12 @@ xss:
   # 匹配链接
   urlPatterns: /system/*,/monitor/*,/tool/*
 
+supply:
+  safety:
+    enabled: ${SUPPLY_SAFETY_ENABLED:false}
+    tavily-api-key: ${SUPPLY_SAFETY_TAVILY_API_KEY:}
+    mcp-url: ${SUPPLY_SAFETY_MCP_URL:https://mcp.tavily.com/mcp/}
+
 knife4j:
   enable: true
   production: false

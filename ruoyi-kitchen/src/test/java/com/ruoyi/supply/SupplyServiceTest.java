@@ -24,9 +24,9 @@ class SupplyServiceTest {
     private final SupplyActor rd = new SupplyActor(7, 12, "研发乙", "总部", List.of("RD"));
     private final SupplyActor other = new SupplyActor(8, 13, "采购丙", "分部", ops.permissions());
     private final SupplyActor viewer = new SupplyActor(7, 14, "门店", "总部", List.of("VIEW"));
-    private final Decision approve = new Decision("APPROVE", "复核完成", "PURCHASE");
-    private final Decision approveRd = new Decision("APPROVE", "复核完成", "RD");
-    private final Decision publish = new Decision("PUBLISH", "", "APPROVED");
+    private final Decision approve = new Decision("APPROVE", "复核完成", "PURCHASE", true);
+    private final Decision approveRd = new Decision("APPROVE", "复核完成", "RD", true);
+    private final Decision publish = new Decision("PUBLISH", "", "APPROVED", true);
     private final SupplyEvidence evidence = mock(SupplyEvidence.class);
     private SupplyService service;
     private JdbcTemplate db;
@@ -40,7 +40,8 @@ class SupplyServiceTest {
         db = new JdbcTemplate(ds);
         tx = new TransactionTemplate(new DataSourceTransactionManager(ds));
         var json = new ObjectMapper();
-        service = new SupplyService(new SupplyStore(ds, json), new SupplyCatalogs(json), evidence, mock(SupplyBindings.class));
+        service = new SupplyService(new SupplyStore(ds, json), new SupplyCatalogs(json), evidence, mock(SupplyBindings.class),
+                new SupplySafety(evidence, new TavilyMcp(json, "", false, "http://127.0.0.1:1"), new NoticeDigest(null, null, null, "", "")));
         when(evidence.collect(any(), any(), anyLong())).thenReturn(new EvidenceResult(List.of(
                 new Evidence("SOURCE","S1",1L,"A",1,"a","1:1","v1"),
                 new Evidence("TARGET","S2",2L,"B",1,"b","2:1","v1")), "", List.of()));
@@ -57,7 +58,7 @@ class SupplyServiceTest {
     }
 
     private long approved() {
-        long id = service.apply(ops, report().ticket(), "供应商断供").id();
+        long id = service.apply(ops, report().ticket(), "供应商断供", true).id();
         assertEquals("RD", service.decide(ops, id, approve).status());
         assertEquals("APPROVED", service.decide(rd, id, approveRd).status());
         return id;
@@ -67,7 +68,7 @@ class SupplyServiceTest {
         Report report = report();
         assertThrows(IllegalArgumentException.class, () -> service.apply(other, report.ticket(), ""));
         assertThrows(ServiceException.class, () -> service.apply(viewer, report.ticket(), ""));
-        Change submitted = service.apply(ops, report.ticket(), "停供");
+        Change submitted = service.apply(ops, report.ticket(), "停供", true);
         assertThrows(IllegalArgumentException.class, () -> service.apply(ops, report.ticket(), ""));
         assertTrue(service.list(other).isEmpty());
         assertTrue(service.list(viewer).isEmpty());
@@ -138,5 +139,27 @@ class SupplyServiceTest {
         assertTrue(service.list(ops).isEmpty());
         assertFalse(service.workspace(ops).demo());
         assertThrows(IllegalArgumentException.class, () -> service.decide(ops, id, publish));
+    }
+
+    @Test void safetyAcknowledgementIsRequiredOnServerAndPreservedInSnapshotAndAudit() {
+        Report report = report();
+        assertEquals("NEEDS_REVIEW", report.safety().status());
+        assertEquals("NOT_REQUESTED", report.safety().externalStatus());
+        assertThrows(IllegalArgumentException.class, () -> service.apply(ops, report.ticket(), "未确认"));
+        Change change = service.apply(ops, report.ticket(), "复核资料缺口", true);
+        assertNotNull(change.report().safety());
+        assertNull(change.report().ticket());
+        assertTrue(change.history().get(0).comment().contains("安全复核确认"));
+        assertThrows(IllegalArgumentException.class, () -> service.decide(ops, change.id(),
+                new Decision("APPROVE", "审核", "PURCHASE", false)));
+        assertEquals("RD", service.decide(ops, change.id(), approve).status());
+        assertThrows(IllegalArgumentException.class, () -> service.decide(rd, change.id(),
+                new Decision("APPROVE", "审核", "RD", false)));
+        service.decide(rd, change.id(), approveRd);
+        assertThrows(IllegalArgumentException.class, () -> service.decide(ops, change.id(),
+                new Decision("PUBLISH", "", "APPROVED", false)));
+        var done = service.decide(ops, change.id(), publish);
+        assertEquals(report.safety(), done.report().safety());
+        assertTrue(done.history().stream().allMatch(a -> a.comment().contains("安全复核确认")));
     }
 }

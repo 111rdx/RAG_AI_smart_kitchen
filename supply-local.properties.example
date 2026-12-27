@@ -3,3 +3,11 @@
 MYSQL_USERNAME=root
 MYSQL_PASSWORD=
 MYSQL_PORT=3306
+
+# 外部公告搜索默认关闭。只在本机实际配置或环境变量中填写密钥，不提交到仓库。
+SUPPLY_SAFETY_ENABLED=false
+# Optional local HTTP proxy for Tavily only. 0 uses JVM defaults.
+SUPPLY_SAFETY_LOCAL_PROXY_PORT=0
+SUPPLY_SAFETY_TAVILY_API_KEY=
+# 默认访问 Tavily 托管 MCP。测试环境可替换为受信任的 MCP 服务。
+SUPPLY_SAFETY_MCP_URL=https://mcp.tavily.com/mcp/

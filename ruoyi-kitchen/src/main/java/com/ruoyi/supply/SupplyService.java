@@ -19,6 +19,7 @@ public class SupplyService {
     private final SupplyCatalogs catalogs;
     private final SupplyEvidence evidence;
     private final SupplyBindings bindings;
+    private final SupplySafety safety;
 
     private Workspace view(SupplyActor user, SupplyStore.Snapshot snapshot) {
         return new Workspace(user.scope(), user.permissions(), snapshot.demo(), snapshot.revision(), snapshot.catalog());
@@ -60,7 +61,8 @@ public class SupplyService {
                 && sources.sources().stream().anyMatch(e -> "TARGET".equals(e.side()));
         if (complete) bindings.verify(user.deptId(), user.id(), current.start(), result, sources.sources());
         boolean apply = complete && user.permissions().contains("APPLY") && !"BLOCK".equals(result.risk());
-        var report = new Report(result, sources, apply ? UUID.randomUUID().toString() : null);
+        var review = safety.review(query.safety(), result, sources, user.id());
+        var report = new Report(result, sources, apply ? UUID.randomUUID().toString() : null, review);
         if (apply) store.draft(user, current.revision(), report);
         return report;
     }
@@ -72,13 +74,19 @@ public class SupplyService {
 
     @Transactional
     public Change apply(SupplyActor user, String ticket, String comment) {
+        return apply(user, ticket, comment, false);
+    }
+
+    @Transactional
+    public Change apply(SupplyActor user, String ticket, String comment, boolean safetyAcknowledged) {
         user.require("APPLY");
         var current = store.load(user.deptId(), true);
         var draft = store.ownedDraft(user, current.start(), ticket);
         if (draft.created().isBefore(LocalDateTime.now().minusMinutes(30)))
             throw new IllegalArgumentException("分析已超过 30 分钟，请重新分析");
         verify(user.deptId(), current, draft);
-        store.transition(user, draft, "PURCHASE", "SUBMIT", note(comment, false));
+        acknowledge(draft.report(), safetyAcknowledged);
+        store.transition(user, draft, "PURCHASE", "SUBMIT", auditNote(comment, draft.report(), safetyAcknowledged));
         return store.one(user.deptId(), current.start(), draft.id());
     }
 
@@ -113,7 +121,11 @@ public class SupplyService {
             default -> throw new IllegalArgumentException("该申请已结束，不能重复处理");
         }
         String note = note(decision.comment(), !"PUBLISH".equals(action));
-        if (!"REJECT".equals(action)) verify(user.deptId(), current, req);
+        if (!"REJECT".equals(action)) {
+            acknowledge(req.report(), decision.safetyAcknowledged());
+            verify(user.deptId(), current, req);
+            note = auditNote(note, req.report(), decision.safetyAcknowledged());
+        }
         if ("PUBLISHED".equals(next)) {
             Catalog revised = SupplyCatalogs.replace(current.catalog(), req.report().analysis());
             store.save(user, current, revised, current.demo(), id);
@@ -130,6 +142,18 @@ public class SupplyService {
         if ("BLOCK".equals(now.risk())) throw new IllegalArgumentException("存在阻断项，不能提交或发布");
         bindings.verify(snapshotDept, req.owner(), snapshot.start(), now, req.report().evidence().sources());
         evidence.verify(req.report().evidence().sources(), req.owner());
+        safety.verify(req.report().safety(), req.owner());
+    }
+
+    private void acknowledge(Report report, boolean accepted) {
+        if (report.safety() != null && !accepted)
+            throw new IllegalArgumentException("请先核对食品安全审查中的资料缺口、外部线索及人工待核查项，再确认继续");
+    }
+
+    private String auditNote(String comment, Report report, boolean accepted) {
+        String text = note(comment, false);
+        String suffix = report.safety() != null && accepted ? "\n[安全复核确认] 已阅读资料缺口与待核查项，仍须人工确认实际批次及检测结果。" : "";
+        return text.substring(0, Math.min(text.length(), 900)) + suffix;
     }
 
     private String note(String value, boolean required) {

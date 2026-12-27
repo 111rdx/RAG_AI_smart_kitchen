@@ -94,3 +94,8 @@ spring:
 ruoyi:
   # 文件路径（项目目录下的 upload 文件夹，拉取代码后图片同步可见）
   profile: ./upload
+
+# 使用独立别名，避开旧版本自动创建的 ms_recipe_search 普通索引。
+search:
+  elasticsearch:
+    index-alias: ${SEARCH_ELASTICSEARCH_INDEX_ALIAS:ms_recipe_search_live}

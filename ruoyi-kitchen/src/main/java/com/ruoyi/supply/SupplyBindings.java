@@ -85,8 +85,12 @@ public class SupplyBindings {
     }
 
     public EvidenceResult lookup(SupplyActor user, SupplyStore.Snapshot snapshot, Material m) {
+        return lookup(user, snapshot, m, List.of());
+    }
+
+    EvidenceResult lookup(SupplyActor user, SupplyStore.Snapshot snapshot, Material m, List<SpecField> fields) {
         var b = current(user.deptId(), user.id(), snapshot.start(), m);
-        return evidence.lookup(m, user.id(), b.documentId(), b.indexVersion());
+        return evidence.lookup(m, user.id(), b.documentId(), b.indexVersion(), fields);
     }
 
     public void check(long dept, long owner, long start, Material material, Long id, String version) {

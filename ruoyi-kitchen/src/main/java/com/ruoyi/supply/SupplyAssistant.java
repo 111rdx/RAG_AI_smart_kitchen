@@ -23,13 +23,15 @@ public final class SupplyAssistant {
     private static final int LIMIT = 20;
 
     // 只用于判断明确提出的需求是否已覆盖；实际操作仍由模型选择。
-    static Set<String> goals(String q, boolean comparison, boolean single) {
+    static Set<String> goals(String q, boolean comparison, boolean single, List<SpecField> fields) {
         Set<String> goals = new LinkedHashSet<>();
         if (comparison) goals.add("compare");
         if (STOCK.matcher(q).find() || q.matches("(?s).*(还剩|有几包|剩几包|仓库还有).*")) goals.add("inventory");
         if (PRICE.matcher(q).find() && (!comparison || q.matches("(?s).*(报价|单价|采购价|每包).*"))) goals.add("purchase_quote");
-        if (q.matches("(?s).*(供应商|谁供应|哪家供|供货商|谁供货|净含量|每包多重).*")) goals.add("supplier_catalog");
-        if (q.matches("(?s).*(规格书|说明书|配料表|原文|证据|过敏原).*")) goals.add("specification");
+        boolean document = SpecField.GENERAL.pattern.matcher(q).find() || q.contains("营养成分");
+        boolean packOnly = !document && fields.equals(List.of(SpecField.NET_CONTENT)) && q.contains("净含量");
+        if (packOnly || q.matches("(?s).*(供应商|谁供应|哪家供|供货商|谁供货|每包多重).*")) goals.add("supplier_catalog");
+        if (document || (!fields.isEmpty() && !packOnly)) goals.add("specification");
         if (single && (SUBSTITUTE.matcher(q).find() || DISRUPTION.matcher(q).find() && !TRACE.matcher(q).find())) goals.add("candidate_search");
         if (!comparison && (TRACE.matcher(q).find() || single && DISRUPTION.matcher(q).find())) goals.add("impact");
         return goals;

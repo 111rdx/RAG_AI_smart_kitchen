@@ -42,6 +42,10 @@ public class SupplyAgent {
                          List<Evidence> sources, List<String> warnings, long elapsedMs, int inputTokens, int outputTokens) {}
 
     public Result ask(SupplyActor user, String question) {
+        return ask(user, question, planner);
+    }
+
+    Result ask(SupplyActor user, String question, SupplyPlanner selected) {
         long start = System.nanoTime();
         var snapshot = store.load(user.deptId(), false);
         var resolved = SupplyAssistant.resolve(snapshot.catalog(), question);
@@ -50,7 +54,7 @@ public class SupplyAgent {
         var run = new Run(user, snapshot, resolved, start);
         Future<Result> task;
         try {
-            task = pool.submit(() -> run.execute(question));
+            task = pool.submit(() -> run.execute(question, selected));
         } catch (RejectedExecutionException busy) {
             throw new IllegalArgumentException("Agent 正忙，请稍后重试或使用规则查询");
         }
@@ -83,6 +87,7 @@ public class SupplyAgent {
         final List<String> warnings = new ArrayList<>();
         final Set<String> required = new LinkedHashSet<>();
         final Material source;
+        List<SpecField> fields = List.of();
         Impact impact;
         Analysis comparison;
         int input, output;
@@ -108,9 +113,11 @@ public class SupplyAgent {
         void add(Action a) { allowed.put(a.key(), a); }
         void require(Action a) { add(a); required.add(a.key()); }
 
-        Result execute(String question) {
+        Result execute(String question, SupplyPlanner selected) {
             String status = "DONE";
-            var goals = SupplyAssistant.goals(question, !required.isEmpty(), rows.size() == 1);
+            boolean comparisonRequest = !required.isEmpty();
+            if (!comparisonRequest) fields = SpecField.detect(question);
+            var goals = SupplyAssistant.goals(question, comparisonRequest, rows.size() == 1, fields);
             if (rows.size() == 2 && required.isEmpty()) {
                 if (goals.contains("impact")) throw new IllegalArgumentException("请一次追踪一种原料的影响范围");
                 for (String name : List.copyOf(goals)) {
@@ -133,7 +140,7 @@ public class SupplyAgent {
                         + step.result().substring(0, Math.min(150, step.result().length()))).toList();
                 String key;
                 try {
-                    var choice = planner.next(question, choices, observations, Math.max(1, timeout - (int)(elapsed(start)/1000)));
+                    var choice = selected.next(question, choices, observations, Math.max(1, timeout - (int)(elapsed(start)/1000)));
                     input += choice.inputTokens();
                     output += choice.outputTokens();
                     key = choice.action();
@@ -211,7 +218,8 @@ public class SupplyAgent {
             Catalog catalog = snapshot.catalog();
             switch (a.name()) {
                 case "specification" -> {
-                    var result = bindings.lookup(user, snapshot, m);
+                    var result = fields.isEmpty() ? bindings.lookup(user, snapshot, m)
+                            : bindings.lookup(user, snapshot, m, fields);
                     warnings.addAll(result.warnings());
                     if (result.sources().isEmpty()) throw new IllegalArgumentException("没有有效规格书证据");
                     var refs = new ArrayList<String>();

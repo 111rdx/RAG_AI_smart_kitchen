@@ -24,6 +24,13 @@ CROSS JOIN JSON_TABLE(v.catalog_json, '$.materials[*]' COLUMNS (
 )) AS m
 ORDER BY w.dept_id, m.code;
 
+-- 初始演示账号应有 50 个原料编码对应的规格书。此处仅检查 MySQL 文本，索引片段在资料入库页查看。
+SELECT COUNT(*) AS spec_documents, COUNT(DISTINCT LEFT(d.content, 7)) AS material_codes
+FROM rag_document d JOIN sys_user u ON u.user_id = d.user_id
+WHERE u.user_name = 'qa_ops' AND u.dept_id = 103 AND d.status = 1
+  AND NULLIF(d.index_version, '') IS NOT NULL AND d.content REGEXP '^MAT-[0-9]{3} '
+  AND (d.category = '演示原料规格书' OR d.title IN ('示例 A 品牌调味酱规格书', '示例 B 品牌调味酱规格书'));
+
 -- 每行是一项配方用料。PREP 是半成品，DISH 是菜品。
 SELECT w.dept_id, r.*
 FROM sc_workspace w

@@ -156,7 +156,7 @@ public class SupplyStore {
                     history.computeIfAbsent(rs.getLong("change_id"), k -> new ArrayList<>()).add(item);
                 }, ids.toArray());
         return requests.stream().map(r -> new Change(r.id(), r.status(), r.applicant(), TIME.format(r.submitted()),
-                new Report(r.report().analysis(), r.report().evidence(), null),
+                new Report(r.report().analysis(), r.report().evidence(), null, r.report().safety()),
                 history.getOrDefault(r.id(), List.of()))).toList();
     }
 

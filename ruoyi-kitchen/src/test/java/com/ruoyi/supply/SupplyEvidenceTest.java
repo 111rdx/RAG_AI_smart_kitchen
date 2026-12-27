@@ -61,6 +61,76 @@ class SupplyEvidenceTest {
         return new Hit(new Chunk(id + ":" + i, id, owner, version, "规格书", "", i, "净含量 50 g"), 1, null);
     }
 
+    @Test void sodiumUsesOneFocusedQueryAndPreservesScope() {
+        when(docs.selectOne(any(Wrapper.class))).thenReturn(doc(1));
+        when(docs.selectCount(any(Wrapper.class))).thenReturn(1L);
+        String q = SpecField.SODIUM.query;
+        when(embedding.query(q)).thenReturn(List.of(1f));
+        var sodium = new Hit(new Chunk("1:2", 1L, 7L, "batch1", "规格书", "", 2,
+                "每100克 钠 3200mg"), 1, null);
+        when(index.lexical(q, 7L, 1L, "batch1")).thenReturn(List.of(sodium, hit(1, 3, 8, "batch1")));
+        config.getRerank().setEnabled(true);
+        when(reranker.rerank(eq(q), anyList())).thenThrow(new IllegalStateException());
+        var result = service.lookup(material("B"), 7L, 1L, "batch1", SpecField.detect("B 的钠含量"));
+        assertEquals(List.of("1:2"), result.sources().stream().map(Evidence::chunkId).toList());
+        assertTrue(result.warnings().get(0).contains("重排"));
+        assertFalse(q.contains("储存"));
+        verify(embedding).query(q);
+        verify(index).vector(List.of(1f), 7L, 1L, "batch1");
+        verifyNoMoreInteractions(embedding);
+    }
+
+    @Test void decomposesBeforeFusionAndInterleavesUniqueEvidence() {
+        when(docs.selectOne(any(Wrapper.class))).thenReturn(doc(1));
+        when(docs.selectCount(any(Wrapper.class))).thenReturn(1L);
+        var fields = SpecField.detect("钠、过敏原和储存");
+        assertEquals(List.of(SpecField.SODIUM, SpecField.ALLERGEN, SpecField.STORAGE), fields);
+        when(embedding.query(anyString())).thenReturn(List.of(1f));
+        config.getRerank().setEnabled(true);
+        when(reranker.rerank(anyString(), anyList())).thenAnswer(call -> call.getArgument(1));
+        var shared = hit(1, 1, 7, "batch1");
+        when(index.lexical(SpecField.SODIUM.query, 7L, 1L, "batch1")).thenReturn(List.of(shared, hit(1, 2, 7, "batch1")));
+        when(index.lexical(SpecField.ALLERGEN.query, 7L, 1L, "batch1")).thenReturn(List.of(hit(1, 3, 7, "batch1"), shared));
+        when(index.lexical(SpecField.STORAGE.query, 7L, 1L, "batch1")).thenReturn(List.of(shared));
+        var result = service.lookup(material("B"), 7L, 1L, "batch1", fields);
+        assertEquals(List.of("1:1", "1:3", "1:2"), result.sources().stream().map(Evidence::chunkId).toList());
+        for (var field : fields) {
+            verify(embedding).query(field.query);
+            verify(reranker).rerank(eq(field.query), anyList());
+        }
+    }
+
+    @Test void localLookupSkipsBrandOnlyCoverAndRejectsStaleVersion() throws Exception {
+        var doc = doc(1);
+        doc.setParsedSections(json.writeValueAsString(List.of(new Section("包装", 1, "B B牌 调味酱 v1 净含量"),
+                new Section("营养成分表", 2, "每100克 钠 3200mg"), new Section("保存", 3, "冷藏"))));
+        when(docs.selectOne(any(Wrapper.class))).thenReturn(doc);
+        when(docs.selectCount(any(Wrapper.class))).thenReturn(1L);
+        var fields = SpecField.detect("钠和储存条件");
+        assertThrows(IllegalArgumentException.class, () -> service.lookup(material("B"), 7L, 1L, "old", fields));
+        config.setMode(RagProperties.RetrievalMode.LIKE);
+        var result = service.lookup(material("B"), 7L, 1L, "batch1", fields);
+        assertEquals(List.of(2, 3), result.sources().stream().map(Evidence::page).toList());
+        verifyNoInteractions(index, embedding, reranker);
+    }
+
+    @Test void localFourFieldsKeepFourDistinctPagesUnlessTopKIsLower() throws Exception {
+        var doc = doc(1);
+        doc.setParsedSections(json.writeValueAsString(List.of(new Section("包装", 1, "净含量500克"),
+                new Section("营养", 2, "钠3200mg"), new Section("保存", 3, "冷藏"),
+                new Section("过敏原", 4, "小麦"))));
+        when(docs.selectOne(any(Wrapper.class))).thenReturn(doc);
+        when(docs.selectCount(any(Wrapper.class))).thenReturn(1L);
+        config.setMode(RagProperties.RetrievalMode.LIKE);
+        var fields = SpecField.detect("过敏原、储存、钠和净含量");
+        var result = service.lookup(material("B"), 7L, 1L, "batch1", fields);
+        assertEquals(List.of(4, 3, 2, 1), result.sources().stream().map(Evidence::page).toList());
+        config.setTopK(2);
+        var limited = service.lookup(material("B"), 7L, 1L, "batch1", fields);
+        assertEquals(List.of(4, 3), limited.sources().stream().map(Evidence::page).toList());
+        assertTrue(limited.warnings().stream().anyMatch(w -> w.contains("上限")));
+    }
+
     @Test void noDocumentMeansNoQueryEvenWhenGenerationRequested() {
         var result = service.collect(new AnalyzeRequest("A", "B", null, null, true), analysis, 7L);
         assertTrue(result.sources().isEmpty());

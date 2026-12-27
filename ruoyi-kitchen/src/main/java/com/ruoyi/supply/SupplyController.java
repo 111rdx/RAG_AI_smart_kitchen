@@ -18,6 +18,22 @@ public class SupplyController {
     private final SupplyCatalogs catalogs;
     private final SupplyAgent agent;
     private final SupplyBindings bindings;
+    private final SupplySafety safety;
+
+    @GetMapping("/safety/config")
+    public AjaxResult safetyConfig() {
+        current();
+        return AjaxResult.success(safety.config());
+    }
+
+    public record PublicLookup(String sourceCode, String targetCode) {}
+
+    @PostMapping("/safety/preview")
+    public AjaxResult preview(@RequestBody PublicLookup body) {
+        var user = current();
+        var result = SupplyAnalyzer.analyze(service.workspace(user).catalog(), body.sourceCode(), body.targetCode());
+        return AjaxResult.success(safety.preview(result, user.id()));
+    }
 
     @PostMapping("/agent")
     public AjaxResult agent(@RequestBody Question body) {
@@ -42,7 +58,7 @@ public class SupplyController {
     }
 
     public record Edit(long revision, Catalog catalog) {}
-    public record Submit(String ticket, String comment) {}
+    public record Submit(String ticket, String comment, boolean safetyAcknowledged) {}
     public record Question(String question) {}
 
     @PostMapping("/ask")
@@ -97,7 +113,7 @@ public class SupplyController {
 
     @PostMapping("/changes")
     public AjaxResult submit(@RequestBody Submit body) {
-        return AjaxResult.success(service.apply(current(), body.ticket(), body.comment()));
+        return AjaxResult.success(service.apply(current(), body.ticket(), body.comment(), body.safetyAcknowledged()));
     }
 
     @GetMapping("/changes")

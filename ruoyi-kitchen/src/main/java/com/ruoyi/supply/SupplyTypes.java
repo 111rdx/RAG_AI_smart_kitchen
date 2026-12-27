@@ -21,9 +21,18 @@ public final class SupplyTypes {
     public record Evidence(String side, String ref, Long documentId, String title, Integer page, String content,
                            String chunkId, String indexVersion) {}
     public record EvidenceResult(List<Evidence> sources, String summary, List<String> warnings) {}
-    public record AnalyzeRequest(String sourceCode, String targetCode, Long sourceDocumentId, Long targetDocumentId, boolean generate) {}
-    public record Report(Analysis analysis, EvidenceResult evidence, String ticket) {}
-    public record Decision(String action, String comment, String expectedStatus) {}
+    public record AnalyzeRequest(String sourceCode, String targetCode, Long sourceDocumentId, Long targetDocumentId,
+                                 boolean generate, SupplySafety.Options safety) {
+        public AnalyzeRequest(String sourceCode, String targetCode, Long sourceDocumentId, Long targetDocumentId, boolean generate) {
+            this(sourceCode, targetCode, sourceDocumentId, targetDocumentId, generate, null);
+        }
+    }
+    public record Report(Analysis analysis, EvidenceResult evidence, String ticket, SupplySafety.Review safety) {
+        public Report(Analysis analysis, EvidenceResult evidence, String ticket) { this(analysis, evidence, ticket, null); }
+    }
+    public record Decision(String action, String comment, String expectedStatus, boolean safetyAcknowledged) {
+        public Decision(String action, String comment, String expectedStatus) { this(action, comment, expectedStatus, false); }
+    }
     public record Audit(String action, String operator, String comment, String time) {}
     public record Change(long id, String status, String applicant, String createdAt, Report report, List<Audit> history) {}
     public record Workspace(String scope, List<String> permissions, boolean demo, long revision, Catalog catalog) {}
